@@ -34,6 +34,31 @@ public class RealityManager : MonoBehaviour
         SetReality(nextReality);
     }
 
+    public bool IsParentInReality(
+        Transform parent, RealityType reality)
+    {
+        if (parent == null)
+            return true;
+
+        Transform targetRoot = reality == RealityType.A
+            ? realityA.transform
+            : realityB.transform;
+
+        Transform otherRoot = reality == RealityType.A
+            ? realityB.transform
+            : realityA.transform;
+
+        if (parent == targetRoot ||
+            parent.IsChildOf(targetRoot))
+            return true;
+
+        if (parent == otherRoot ||
+            parent.IsChildOf(otherRoot))
+            return false;
+
+        return true;
+    }
+
     public void SetReality(RealityType targetReality)
     {
         if (realityA == null || realityB == null)

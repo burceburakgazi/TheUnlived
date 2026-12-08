@@ -13,6 +13,8 @@ public class PlayerInteraction : MonoBehaviour
     [SerializeField] private Camera playerCamera;
     [SerializeField] private TMP_Text interactionPromptText;
     [SerializeField] private Transform holdPoint;
+    [SerializeField] private RealityAnchor realityAnchor;
+    [SerializeField] private RealityManager realityManager;
 
     private Interactable currentInteractable;
     private PickupObject heldObject;
@@ -30,13 +32,15 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
+        DetectInteractable();
+
         if (heldObject != null)
         {
+            HandleAnchorInput();
             HandleHeldObject();
             return;
         }
 
-        DetectInteractable();
         HandleInteraction();
     }
 
@@ -59,10 +63,7 @@ public class PlayerInteraction : MonoBehaviour
 
             if (currentInteractable != null)
             {
-                ShowPrompt(
-                    currentInteractable.InteractionPrompt
-                );
-
+                ShowPrompt(currentInteractable.InteractionPrompt);
                 return;
             }
         }
@@ -87,7 +88,7 @@ public class PlayerInteraction : MonoBehaviour
             heldObject.PickUp(holdPoint);
             currentInteractable = null;
 
-            ShowPrompt("Press E to Drop");
+            ShowPrompt("Press E to Drop | Q to Anchor");
         }
         else
         {
@@ -95,8 +96,55 @@ public class PlayerInteraction : MonoBehaviour
         }
     }
 
+    private void HandleAnchorInput()
+    {
+        Keyboard keyboard = Keyboard.current;
+
+        if (keyboard == null ||
+            !keyboard.qKey.wasPressedThisFrame)
+        {
+            return;
+        }
+
+        if (heldObject.IsAnchored &&
+            !heldObject.CanRemoveAnchor(
+                realityManager.CurrentReality,
+                realityManager))
+        {
+            Debug.Log(
+                "Return to the original reality before removing the anchor."
+            );
+
+            return;
+        }
+
+        realityAnchor.ToggleAnchor(heldObject);
+    }
+
     private void HandleHeldObject()
     {
+        Keyboard keyboard = Keyboard.current;
+
+        bool pressedE = keyboard != null &&
+            keyboard.eKey.wasPressedThisFrame;
+
+        if (currentInteractable is RealityTerminal terminal)
+        {
+            if (heldObject.IsAnchored)
+            {
+                ShowPrompt("E: Switch Reality | Object Anchored");
+
+                if (pressedE)
+                    terminal.Interact();
+            }
+            else
+            {
+                ShowPrompt("Press Q to Anchor Before Switching");
+            }
+
+            return;
+        }
+
         bool blocked = Physics.CheckSphere(
             holdPoint.position,
             dropCheckRadius,
@@ -109,15 +157,19 @@ public class PlayerInteraction : MonoBehaviour
             QueryTriggerInteraction.Ignore
         );
 
+        if (blocked)
+        {
+            ShowPrompt("Not Enough Space");
+            return;
+        }
+
         ShowPrompt(
-            blocked
-                ? "Not Enough Space"
-                : "Press E to Drop"
+            heldObject.IsAnchored
+                ? "E: Drop | Q: Remove Anchor"
+                : "E: Drop | Q: Anchor"
         );
 
-        if (!blocked &&
-            Keyboard.current != null &&
-            Keyboard.current.eKey.wasPressedThisFrame)
+        if (pressedE)
         {
             heldObject.Drop();
             heldObject = null;

@@ -8,17 +8,37 @@ public class PickupObject : Interactable
     private Rigidbody objectRigidbody;
     private Collider objectCollider;
 
+    private Transform originalParent;
+    private Transform anchorParent;
+
     public bool IsHeld { get; private set; }
+    public bool IsAnchored { get; private set; }
 
     private void Awake()
     {
         objectRigidbody = GetComponent<Rigidbody>();
         objectCollider = GetComponent<Collider>();
+
+        originalParent = transform.parent;
     }
 
     public override void Interact()
     {
         Debug.Log("Pickup object selected: " + gameObject.name);
+    }
+
+    public void SetAnchor(bool anchored, Transform anchorRoot)
+    {
+        IsAnchored = anchored;
+        anchorParent = anchorRoot;
+    }
+
+    public bool CanRemoveAnchor(RealityType currentReality,
+        RealityManager realityManager)
+    {
+        return originalParent == null ||
+            realityManager.IsParentInReality(
+                originalParent, currentReality);
     }
 
     public void PickUp(Transform holdPoint)
@@ -53,7 +73,11 @@ public class PickupObject : Interactable
 
         IsHeld = false;
 
-        transform.SetParent(null);
+        Transform targetParent = IsAnchored
+            ? anchorParent
+            : originalParent;
+
+        transform.SetParent(targetParent, true);
 
         objectCollider.enabled = true;
         objectRigidbody.isKinematic = false;
