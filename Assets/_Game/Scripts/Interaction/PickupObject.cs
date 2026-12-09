@@ -13,6 +13,11 @@ public class PickupObject : Interactable
 
     public bool IsHeld { get; private set; }
     public bool IsAnchored { get; private set; }
+    public bool IsSocketed { get; private set; }
+
+    public bool CanRetrieveFromSocket =>
+        originalParent == null ||
+        originalParent.gameObject.activeInHierarchy;
 
     private void Awake()
     {
@@ -33,7 +38,8 @@ public class PickupObject : Interactable
         anchorParent = anchorRoot;
     }
 
-    public bool CanRemoveAnchor(RealityType currentReality,
+    public bool CanRemoveAnchor(
+        RealityType currentReality,
         RealityManager realityManager)
     {
         return originalParent == null ||
@@ -47,6 +53,7 @@ public class PickupObject : Interactable
             return;
 
         IsHeld = true;
+        IsSocketed = false;
 
         objectRigidbody.useGravity = false;
 
@@ -59,7 +66,7 @@ public class PickupObject : Interactable
         objectRigidbody.isKinematic = true;
         objectCollider.enabled = false;
 
-        transform.SetParent(holdPoint);
+        transform.SetParent(holdPoint, true);
         transform.localPosition = Vector3.zero;
         transform.localRotation = Quaternion.identity;
 
@@ -72,6 +79,7 @@ public class PickupObject : Interactable
             return;
 
         IsHeld = false;
+        IsSocketed = false;
 
         Transform targetParent = IsAnchored
             ? anchorParent
@@ -87,5 +95,33 @@ public class PickupObject : Interactable
         objectRigidbody.angularVelocity = Vector3.zero;
 
         Debug.Log("Object dropped: " + gameObject.name);
+    }
+
+    public bool PlaceInSocket(Transform snapPoint)
+    {
+        if (!IsHeld || IsAnchored || snapPoint == null)
+            return false;
+
+        IsHeld = false;
+        IsSocketed = true;
+
+        objectRigidbody.useGravity = false;
+
+        if (!objectRigidbody.isKinematic)
+        {
+            objectRigidbody.linearVelocity = Vector3.zero;
+            objectRigidbody.angularVelocity = Vector3.zero;
+        }
+
+        objectRigidbody.isKinematic = true;
+        objectCollider.enabled = false;
+
+        transform.SetParent(snapPoint, true);
+        transform.localPosition = Vector3.zero;
+        transform.localRotation = Quaternion.identity;
+
+        Debug.Log("Object snapped into socket: " + gameObject.name);
+
+        return true;
     }
 }

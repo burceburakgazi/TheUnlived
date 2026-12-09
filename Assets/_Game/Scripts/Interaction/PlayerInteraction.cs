@@ -18,6 +18,12 @@ public class PlayerInteraction : MonoBehaviour
 
     private Interactable currentInteractable;
     private PickupObject heldObject;
+    private OrbSocket currentSocket;
+
+    private DecisionOrb HeldOrb =>
+        heldObject != null
+            ? heldObject.GetComponent<DecisionOrb>()
+            : null;
 
     private void Start()
     {
@@ -37,6 +43,16 @@ public class PlayerInteraction : MonoBehaviour
         if (heldObject != null)
         {
             HandleAnchorInput();
+        }
+
+        if (currentSocket != null)
+        {
+            HandleSocketInteraction();
+            return;
+        }
+
+        if (heldObject != null)
+        {
             HandleHeldObject();
             return;
         }
@@ -46,6 +62,9 @@ public class PlayerInteraction : MonoBehaviour
 
     private void DetectInteractable()
     {
+        currentSocket = null;
+        currentInteractable = null;
+
         Ray ray = new Ray(
             playerCamera.transform.position,
             playerCamera.transform.forward
@@ -58,17 +77,158 @@ public class PlayerInteraction : MonoBehaviour
             Physics.DefaultRaycastLayers,
             QueryTriggerInteraction.Ignore))
         {
+            currentSocket =
+                hit.collider.GetComponentInParent<OrbSocket>();
+
+            if (currentSocket != null)
+            {
+                ShowPrompt(
+                    currentSocket.GetInteractionPrompt(HeldOrb)
+                );
+
+                return;
+            }
+
             currentInteractable =
                 hit.collider.GetComponentInParent<Interactable>();
 
             if (currentInteractable != null)
             {
-                ShowPrompt(currentInteractable.InteractionPrompt);
+                ShowPrompt(
+                    currentInteractable.InteractionPrompt
+                );
+
                 return;
             }
         }
 
         ClearInteraction();
+    }
+
+    private void HandleSocketInteraction()
+    {
+        Keyboard keyboard = Keyboard.current;
+
+        bool pressedE = keyboard != null &&
+            keyboard.eKey.wasPressedThisFrame;
+
+        if (heldObject != null)
+        {
+            DecisionOrb orb = HeldOrb;
+
+            if (orb == null)
+            {
+                ShowPrompt("Only Decision Orbs Can Be Placed Here");
+                return;
+            }
+
+            if (currentSocket.IsOccupied)
+            {
+                ShowPrompt("Socket is Occupied");
+                return;
+            }
+
+            if (heldObject.IsAnchored)
+            {
+                ShowPrompt("Press Q to Remove Anchor Before Placing");
+                return;
+            }
+
+            ShowPrompt("Press E to Place Orb");
+
+            if (pressedE)
+            {
+                PlaceHeldOrb();
+            }
+
+            return;
+        }
+
+        if (!currentSocket.IsOccupied)
+        {
+            ShowPrompt("Socket is Empty");
+            return;
+        }
+
+        PickupObject socketedObject =
+            currentSocket.CurrentOrb.GetComponent<PickupObject>();
+
+        if (socketedObject == null)
+        {
+            ShowPrompt("Orb Cannot Be Removed");
+            return;
+        }
+
+        if (!socketedObject.CanRetrieveFromSocket)
+        {
+            ShowPrompt("Return to the Orb's Original Reality");
+            return;
+        }
+
+        ShowPrompt("Press E to Remove Orb");
+
+        if (pressedE)
+        {
+            RemoveSocketedOrb();
+        }
+    }
+
+    private void PlaceHeldOrb()
+    {
+        DecisionOrb orb = HeldOrb;
+
+        if (orb == null ||
+            currentSocket == null ||
+            !currentSocket.CanAcceptOrb(orb))
+        {
+            return;
+        }
+
+        if (!heldObject.PlaceInSocket(currentSocket.SnapPoint))
+        {
+            return;
+        }
+
+        if (!currentSocket.TryRegisterOrb(orb))
+        {
+            heldObject.PickUp(holdPoint);
+            return;
+        }
+
+        heldObject = null;
+
+        ShowPrompt("Press E to Remove Orb");
+    }
+
+    private void RemoveSocketedOrb()
+    {
+        if (currentSocket == null ||
+            !currentSocket.IsOccupied ||
+            heldObject != null)
+        {
+            return;
+        }
+
+        PickupObject pickupObject =
+            currentSocket.CurrentOrb.GetComponent<PickupObject>();
+
+        if (pickupObject == null ||
+            !pickupObject.CanRetrieveFromSocket)
+        {
+            return;
+        }
+
+        DecisionOrb releasedOrb = currentSocket.ReleaseOrb();
+
+        if (releasedOrb == null)
+        {
+            return;
+        }
+
+        heldObject = pickupObject;
+        heldObject.PickUp(holdPoint);
+
+        ShowPrompt("E: Drop | Q: Anchor");
     }
 
     private void HandleInteraction()
@@ -102,6 +262,12 @@ public class PlayerInteraction : MonoBehaviour
 
         if (keyboard == null ||
             !keyboard.qKey.wasPressedThisFrame)
+        {
+            return;
+        }
+
+        if (realityAnchor == null ||
+            realityManager == null)
         {
             return;
         }
@@ -187,6 +353,8 @@ public class PlayerInteraction : MonoBehaviour
     private void ClearInteraction()
     {
         currentInteractable = null;
+        currentSocket = null;
+
         interactionPromptText.gameObject.SetActive(false);
     }
 }
