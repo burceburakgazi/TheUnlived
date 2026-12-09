@@ -1,11 +1,19 @@
 
 using UnityEngine;
 
+public enum OrbType
+{
+    Causality,
+    Reality
+}
+
 public class DecisionOrb : MonoBehaviour
 {
     [Header("Orb Identity")]
 
     [SerializeField] private string orbId = "amethyst";
+
+    [SerializeField] private OrbType orbType = OrbType.Causality;
 
     [SerializeField] private string displayName = "Decision Orb";
 
@@ -24,11 +32,9 @@ public class DecisionOrb : MonoBehaviour
     private float emissionIntensity = 1.5f;
 
     public string OrbId => orbId;
-
+    public OrbType Type => orbType;
     public string DisplayName => displayName;
-
     public string Description => description;
-
     public Color OrbColor => orbColor;
 
     private MaterialPropertyBlock propertyBlock;

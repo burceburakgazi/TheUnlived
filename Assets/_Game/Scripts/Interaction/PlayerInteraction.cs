@@ -94,9 +94,16 @@ public class PlayerInteraction : MonoBehaviour
 
             if (currentInteractable != null)
             {
-                ShowPrompt(
-                    currentInteractable.InteractionPrompt
-                );
+                if (currentInteractable is RealityTerminal terminal)
+                {
+                    ShowPrompt(terminal.GetTerminalPrompt());
+                }
+                else
+                {
+                    ShowPrompt(
+                        currentInteractable.InteractionPrompt
+                    );
+                }
 
                 return;
             }
@@ -107,6 +114,12 @@ public class PlayerInteraction : MonoBehaviour
 
     private void HandleSocketInteraction()
     {
+        if (currentSocket.IsLocked)
+        {
+            ShowPrompt("Orb Locked - Terminal Activated");
+            return;
+        }
+
         Keyboard keyboard = Keyboard.current;
 
         bool pressedE = keyboard != null &&
@@ -118,7 +131,10 @@ public class PlayerInteraction : MonoBehaviour
 
             if (orb == null)
             {
-                ShowPrompt("Only Decision Orbs Can Be Placed Here");
+                ShowPrompt(
+                    "Only Decision Orbs Can Be Placed Here"
+                );
+
                 return;
             }
 
@@ -128,9 +144,18 @@ public class PlayerInteraction : MonoBehaviour
                 return;
             }
 
+            if (!currentSocket.IsCompatibleOrb(orb))
+            {
+                ShowPrompt("Incompatible Orb Type");
+                return;
+            }
+
             if (heldObject.IsAnchored)
             {
-                ShowPrompt("Press Q to Remove Anchor Before Placing");
+                ShowPrompt(
+                    "Press Q to Remove Anchor Before Placing"
+                );
+
                 return;
             }
 
@@ -161,7 +186,10 @@ public class PlayerInteraction : MonoBehaviour
 
         if (!socketedObject.CanRetrieveFromSocket)
         {
-            ShowPrompt("Return to the Orb's Original Reality");
+            ShowPrompt(
+                "Return to the Orb's Original Reality"
+            );
+
             return;
         }
 
@@ -184,7 +212,8 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
-        if (!heldObject.PlaceInSocket(currentSocket.SnapPoint))
+        if (!heldObject.PlaceInSocket(
+            currentSocket.SnapPoint))
         {
             return;
         }
@@ -197,13 +226,16 @@ public class PlayerInteraction : MonoBehaviour
 
         heldObject = null;
 
-        ShowPrompt("Press E to Remove Orb");
+        ShowPrompt(
+            currentSocket.GetInteractionPrompt(null)
+        );
     }
 
     private void RemoveSocketedOrb()
     {
         if (currentSocket == null ||
             !currentSocket.IsOccupied ||
+            currentSocket.IsLocked ||
             heldObject != null)
         {
             return;
@@ -218,7 +250,8 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
-        DecisionOrb releasedOrb = currentSocket.ReleaseOrb();
+        DecisionOrb releasedOrb =
+            currentSocket.ReleaseOrb();
 
         if (releasedOrb == null)
         {
@@ -226,6 +259,7 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         heldObject = pickupObject;
+
         heldObject.PickUp(holdPoint);
 
         ShowPrompt("E: Drop | Q: Anchor");
@@ -245,7 +279,9 @@ public class PlayerInteraction : MonoBehaviour
         if (currentInteractable is PickupObject pickupObject)
         {
             heldObject = pickupObject;
+
             heldObject.PickUp(holdPoint);
+
             currentInteractable = null;
 
             ShowPrompt("Press E to Drop | Q to Anchor");
@@ -296,16 +332,31 @@ public class PlayerInteraction : MonoBehaviour
 
         if (currentInteractable is RealityTerminal terminal)
         {
+            if (!terminal.IsActivated)
+            {
+                ShowPrompt(
+                    terminal.GetTerminalPrompt()
+                );
+
+                return;
+            }
+
             if (heldObject.IsAnchored)
             {
-                ShowPrompt("E: Switch Reality | Object Anchored");
+                ShowPrompt(
+                    "E: Switch Reality | Object Anchored"
+                );
 
                 if (pressedE)
+                {
                     terminal.Interact();
+                }
             }
             else
             {
-                ShowPrompt("Press Q to Anchor Before Switching");
+                ShowPrompt(
+                    "Press Q to Anchor Before Switching"
+                );
             }
 
             return;
@@ -338,6 +389,7 @@ public class PlayerInteraction : MonoBehaviour
         if (pressedE)
         {
             heldObject.Drop();
+
             heldObject = null;
 
             ClearInteraction();
@@ -347,6 +399,7 @@ public class PlayerInteraction : MonoBehaviour
     private void ShowPrompt(string message)
     {
         interactionPromptText.text = message;
+
         interactionPromptText.gameObject.SetActive(true);
     }
 

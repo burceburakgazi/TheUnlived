@@ -10,6 +10,9 @@ public class OrbSocket : MonoBehaviour
 
     [SerializeField] private string expectedOrbId;
 
+    [SerializeField]
+    private OrbType acceptedOrbType = OrbType.Causality;
+
     [Header("Socket References")]
 
     [SerializeField] private Transform snapPoint;
@@ -17,9 +20,8 @@ public class OrbSocket : MonoBehaviour
     private DecisionOrb currentOrb;
 
     public string SocketId => socketId;
-
     public string ExpectedOrbId => expectedOrbId;
-
+    public OrbType AcceptedOrbType => acceptedOrbType;
     public DecisionOrb CurrentOrb => currentOrb;
 
     public Transform SnapPoint =>
@@ -27,16 +29,37 @@ public class OrbSocket : MonoBehaviour
 
     public bool IsOccupied => currentOrb != null;
 
+    public bool IsLocked { get; private set; }
+
     public event Action<OrbSocket> OnSocketChanged;
+
+    public void LockSocket()
+    {
+        if (!IsOccupied || IsLocked)
+            return;
+
+        IsLocked = true;
+
+        Debug.Log("Socket locked: " + socketId);
+    }
+
+    public bool IsCompatibleOrb(DecisionOrb orb)
+    {
+        return orb != null &&
+               orb.Type == acceptedOrbType;
+    }
 
     public bool CanAcceptOrb(DecisionOrb orb)
     {
-        return orb != null && !IsOccupied;
+        return IsCompatibleOrb(orb) &&
+               !IsOccupied &&
+               !IsLocked;
     }
 
     public bool HasCorrectOrb()
     {
         return IsOccupied &&
+               IsCompatibleOrb(currentOrb) &&
                currentOrb.MatchesId(expectedOrbId);
     }
 
@@ -61,7 +84,7 @@ public class OrbSocket : MonoBehaviour
 
     public DecisionOrb ReleaseOrb()
     {
-        if (!IsOccupied)
+        if (!IsOccupied || IsLocked)
         {
             return null;
         }
@@ -84,11 +107,16 @@ public class OrbSocket : MonoBehaviour
         DecisionOrb heldOrb
     )
     {
+        if (IsLocked)
+        {
+            return "Orb Locked - Terminal Activated";
+        }
+
         if (IsOccupied)
         {
             if (heldOrb != null)
             {
-                return "Socket is occupied";
+                return "Socket is Occupied";
             }
 
             return "Press E to Remove Orb";
@@ -96,17 +124,24 @@ public class OrbSocket : MonoBehaviour
 
         if (heldOrb != null)
         {
+            if (!IsCompatibleOrb(heldOrb))
+            {
+                return "Incompatible Orb Type";
+            }
+
             return "Press E to Place Orb";
         }
 
-        return "Socket is empty";
+        return "Socket is Empty";
     }
 
     private void OnDrawGizmosSelected()
     {
-        Gizmos.color = IsOccupied
-            ? Color.green
-            : Color.magenta;
+        Gizmos.color = IsLocked
+            ? Color.cyan
+            : IsOccupied
+                ? Color.green
+                : Color.magenta;
 
         Gizmos.DrawWireSphere(
             SnapPoint.position,
