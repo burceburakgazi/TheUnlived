@@ -16,6 +16,10 @@ public class PlayerInteraction : MonoBehaviour
     [SerializeField] private RealityAnchor realityAnchor;
     [SerializeField] private RealityManager realityManager;
 
+    [Header("Memory References")]
+    [SerializeField]
+    private MemoryInspectionUI memoryInspectionUI;
+
     private Interactable currentInteractable;
     private PickupObject heldObject;
     private OrbSocket currentSocket;
@@ -33,6 +37,22 @@ public class PlayerInteraction : MonoBehaviour
     private void Update()
     {
         if (Cursor.lockState != CursorLockMode.Locked)
+        {
+            ClearInteraction();
+            return;
+        }
+
+        if (realityManager != null &&
+            realityManager.IsTransitioning)
+        {
+            ClearInteraction();
+            return;
+        }
+
+        if (memoryInspectionUI != null &&
+            (memoryInspectionUI.IsOpen ||
+             memoryInspectionUI.IsAnimating ||
+             memoryInspectionUI.ClosedFrame == Time.frameCount))
         {
             ClearInteraction();
             return;
@@ -289,6 +309,12 @@ public class PlayerInteraction : MonoBehaviour
         else
         {
             currentInteractable.Interact();
+
+            if (memoryInspectionUI != null &&
+                memoryInspectionUI.IsOpen)
+            {
+                ClearInteraction();
+            }
         }
     }
 
