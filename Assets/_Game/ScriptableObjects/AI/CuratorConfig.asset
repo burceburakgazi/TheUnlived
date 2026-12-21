@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NPCConfig
   npcName: The Curator
   patrolSpeed: 2
-  investigateSpeed: 2.5
-  chaseSpeed: 4
+  investigateSpeed: 2.8
+  chaseSpeed: 4.5
   angularSpeed: 360
   acceleration: 8
   stoppingDistance: 0.25

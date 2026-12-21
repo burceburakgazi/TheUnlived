@@ -1,8 +1,10 @@
-
+using System;
 using UnityEngine;
 using UnityEngine.AI;
 
 [RequireComponent(typeof(NavMeshAgent))]
+[RequireComponent(typeof(NPCPerception))]
+[RequireComponent(typeof(NPCHearing))]
 public class CuratorAI : MonoBehaviour
 {
     [Header("Configuration")]
@@ -10,6 +12,10 @@ public class CuratorAI : MonoBehaviour
 
     [Header("Patrol Route")]
     [SerializeField] private Transform[] patrolWaypoints;
+
+    [Header("Perception References")]
+    [SerializeField] private NPCPerception perception;
+    [SerializeField] private NPCHearing hearing;
 
     [Header("Runtime State")]
     [SerializeField] private CuratorState currentState =
@@ -19,12 +25,40 @@ public class CuratorAI : MonoBehaviour
     [SerializeField] private int currentWaypointIndex;
     [SerializeField] private bool isWaiting;
     [SerializeField] private float waitTimer;
+    [SerializeField] private float stateTimer;
+    [SerializeField] private float lostTargetTimer;
+    [SerializeField] private float distanceToTarget;
+    [SerializeField] private Vector3 investigationPosition;
+    [SerializeField] private Vector3 lastKnownTargetPosition;
+    [SerializeField] private bool playerContained;
 
     private NavMeshAgent agent;
+
+    private float repathTimer;
+    private float stuckTimer;
+
+    public CuratorState CurrentState => currentState;
+
+    public float MovementSpeed =>
+        agent != null ? agent.velocity.magnitude : 0f;
+
+    public bool IsChasing =>
+        currentState == CuratorState.Chase;
+
+    public bool IsContained => playerContained;
+
+    public event Action<CuratorState> OnStateChanged;
+    public event Action OnPlayerContained;
 
     private void Awake()
     {
         agent = GetComponent<NavMeshAgent>();
+
+        if (perception == null)
+            perception = GetComponent<NPCPerception>();
+
+        if (hearing == null)
+            hearing = GetComponent<NPCHearing>();
     }
 
     private void Start()
@@ -37,20 +71,28 @@ public class CuratorAI : MonoBehaviour
 
         ApplyConfiguration();
 
-        currentState = CuratorState.Patrol;
         currentWaypointIndex = 0;
-        isWaiting = false;
+        playerContained = false;
 
-        MoveToWaypoint();
-
-        Debug.Log("CURATOR AI: Patrol initialized.");
+        ChangeState(CuratorState.Patrol, true);
     }
 
     private void Update()
     {
-        if (!agent.isOnNavMesh)
-        {
+        if (!agent.isOnNavMesh || playerContained)
             return;
+
+        stateTimer += Time.deltaTime;
+
+        UpdateTargetDistance();
+
+        if (perception.CanSeeTarget &&
+            currentState != CuratorState.Chase)
+        {
+            lastKnownTargetPosition =
+                perception.LastKnownPosition;
+
+            ChangeState(CuratorState.Chase);
         }
 
         switch (currentState)
@@ -60,25 +102,32 @@ public class CuratorAI : MonoBehaviour
                 break;
 
             case CuratorState.Investigate:
+                UpdateInvestigate();
                 break;
 
             case CuratorState.Chase:
+                UpdateChase();
                 break;
 
             case CuratorState.Contain:
+                UpdateContain();
                 break;
 
             case CuratorState.Return:
+                UpdateReturn();
                 break;
         }
     }
 
     private bool ValidateSetup()
     {
-        if (config == null)
+        if (config == null ||
+            perception == null ||
+            hearing == null)
         {
             Debug.LogError(
-                "CURATOR AI: Missing configuration."
+                "CURATOR AI: Missing references.",
+                this
             );
 
             return false;
@@ -87,7 +136,8 @@ public class CuratorAI : MonoBehaviour
         if (!agent.isOnNavMesh)
         {
             Debug.LogError(
-                "CURATOR AI: Agent is not on NavMesh."
+                "CURATOR AI: Agent is not on NavMesh.",
+                this
             );
 
             return false;
@@ -97,7 +147,8 @@ public class CuratorAI : MonoBehaviour
             patrolWaypoints.Length == 0)
         {
             Debug.LogError(
-                "CURATOR AI: Missing patrol waypoints."
+                "CURATOR AI: Missing patrol waypoints.",
+                this
             );
 
             return false;
@@ -115,8 +166,89 @@ public class CuratorAI : MonoBehaviour
         agent.autoBraking = true;
     }
 
+    private void ChangeState(
+        CuratorState newState,
+        bool force = false)
+    {
+        if (!force && currentState == newState)
+            return;
+
+        currentState = newState;
+
+        stateTimer = 0f;
+        waitTimer = 0f;
+        repathTimer = 0f;
+        stuckTimer = 0f;
+        isWaiting = false;
+
+        StopMovement();
+
+        Debug.Log(
+            "CURATOR FSM: " + newState,
+            this
+        );
+
+        switch (newState)
+        {
+            case CuratorState.Patrol:
+
+                agent.speed = config.patrolSpeed;
+                MoveToWaypoint();
+
+                break;
+
+            case CuratorState.Investigate:
+
+                agent.speed = config.investigateSpeed;
+
+                if (!TryMoveTo(investigationPosition))
+                {
+                    ChangeState(CuratorState.Return);
+                    return;
+                }
+
+                break;
+
+            case CuratorState.Chase:
+
+                agent.speed = config.chaseSpeed;
+                lostTargetTimer = 0f;
+
+                hearing.ClearRecentNoise();
+
+                TryMoveTo(lastKnownTargetPosition);
+
+                break;
+
+            case CuratorState.Contain:
+
+                playerContained = true;
+
+                Debug.LogWarning(
+                    "CURATOR: PLAYER CONTAINED!",
+                    this
+                );
+
+                OnPlayerContained?.Invoke();
+
+                break;
+
+            case CuratorState.Return:
+
+                agent.speed = config.patrolSpeed;
+                MoveToWaypoint();
+
+                break;
+        }
+
+        OnStateChanged?.Invoke(currentState);
+    }
+
     private void UpdatePatrol()
     {
+        if (TryInvestigateNoise())
+            return;
+
         if (isWaiting)
         {
             waitTimer -= Time.deltaTime;
@@ -124,11 +256,7 @@ public class CuratorAI : MonoBehaviour
             if (waitTimer <= 0f)
             {
                 isWaiting = false;
-
-                currentWaypointIndex =
-                    (currentWaypointIndex + 1) %
-                    patrolWaypoints.Length;
-
+                AdvanceWaypoint();
                 MoveToWaypoint();
             }
 
@@ -136,30 +264,221 @@ public class CuratorAI : MonoBehaviour
         }
 
         if (agent.pathPending)
-        {
             return;
-        }
-
-        if (agent.pathStatus !=
-            NavMeshPathStatus.PathComplete)
-        {
-            currentWaypointIndex =
-                (currentWaypointIndex + 1) %
-                patrolWaypoints.Length;
-
-            MoveToWaypoint();
-
-            return;
-        }
 
         if (HasReachedDestination())
         {
-            BeginWaypointWait();
+            StopMovement();
+
+            isWaiting = true;
+            waitTimer = config.waypointWaitTime;
+
+            return;
         }
+
+        if (NavigationFailed())
+        {
+            AdvanceWaypoint();
+            MoveToWaypoint();
+        }
+    }
+
+    private void UpdateInvestigate()
+    {
+        if (!isWaiting)
+        {
+            if (HasReachedDestination())
+            {
+                StopMovement();
+
+                isWaiting = true;
+                waitTimer = config.investigationDuration;
+            }
+            else if (NavigationFailed())
+            {
+                ChangeState(CuratorState.Return);
+            }
+
+            return;
+        }
+
+        if (TryInvestigateNoiseWhileSearching())
+            return;
+
+        waitTimer -= Time.deltaTime;
+
+        transform.Rotate(
+            Vector3.up,
+            70f * Time.deltaTime
+        );
+
+        if (waitTimer <= 0f)
+        {
+            ChangeState(CuratorState.Return);
+        }
+    }
+
+    private void UpdateChase()
+    {
+        bool canSeePlayer = perception.CanSeeTarget;
+
+        if (canSeePlayer)
+        {
+            lostTargetTimer = 0f;
+
+            lastKnownTargetPosition =
+                perception.LastKnownPosition;
+
+            if (distanceToTarget <=
+                config.interactionDistance)
+            {
+                ChangeState(CuratorState.Contain);
+                return;
+            }
+        }
+        else
+        {
+            lostTargetTimer += Time.deltaTime;
+
+            if (lostTargetTimer >=
+                config.lostTargetDuration)
+            {
+                investigationPosition =
+                    lastKnownTargetPosition;
+
+                hearing.ClearRecentNoise();
+
+                ChangeState(CuratorState.Investigate);
+                return;
+            }
+        }
+
+        repathTimer -= Time.deltaTime;
+
+        if (repathTimer <= 0f)
+        {
+            repathTimer = config.repathInterval;
+
+            if (!TryMoveTo(lastKnownTargetPosition))
+            {
+                StopMovement();
+            }
+        }
+    }
+
+    private void UpdateContain()
+    {
+        StopMovement();
+    }
+
+    private void UpdateReturn()
+    {
+        if (TryInvestigateNoise())
+            return;
+
+        if (HasReachedDestination())
+        {
+            ChangeState(CuratorState.Patrol);
+            return;
+        }
+
+        if (NavigationFailed())
+        {
+            AdvanceWaypoint();
+            MoveToWaypoint();
+        }
+    }
+
+    private bool TryInvestigateNoise()
+    {
+        if (!hearing.HasRecentNoise)
+            return false;
+
+        investigationPosition =
+            hearing.LastHeardPosition;
+
+        hearing.ClearRecentNoise();
+
+        ChangeState(CuratorState.Investigate);
+
+        return true;
+    }
+
+    private bool TryInvestigateNoiseWhileSearching()
+    {
+        if (!hearing.HasRecentNoise)
+            return false;
+
+        Vector3 noisePosition =
+            hearing.LastHeardPosition;
+
+        hearing.ClearRecentNoise();
+
+        if (Vector3.Distance(
+            noisePosition,
+            investigationPosition) < 1f)
+        {
+            return false;
+        }
+
+        investigationPosition = noisePosition;
+
+        if (TryMoveTo(investigationPosition))
+        {
+            isWaiting = false;
+            waitTimer = 0f;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private void UpdateTargetDistance()
+    {
+        if (perception.TargetRoot == null)
+        {
+            distanceToTarget = Mathf.Infinity;
+            return;
+        }
+
+        distanceToTarget = Vector3.Distance(
+            transform.position,
+            perception.TargetRoot.position
+        );
+    }
+
+    private bool TryMoveTo(Vector3 position)
+    {
+        if (!agent.isOnNavMesh)
+            return false;
+
+        if (!NavMesh.SamplePosition(
+            position,
+            out NavMeshHit hit,
+            1.5f,
+            agent.areaMask))
+        {
+            return false;
+        }
+
+        NavMeshPath path = new NavMeshPath();
+
+        if (!agent.CalculatePath(hit.position, path))
+            return false;
+
+        if (path.status != NavMeshPathStatus.PathComplete)
+            return false;
+
+        agent.isStopped = false;
+
+        return agent.SetPath(path);
     }
 
     private void MoveToWaypoint()
     {
+        stuckTimer = 0f;
+
         for (int attempt = 0;
              attempt < patrolWaypoints.Length;
              attempt++)
@@ -167,153 +486,175 @@ public class CuratorAI : MonoBehaviour
             Transform waypoint =
                 patrolWaypoints[currentWaypointIndex];
 
-            if (waypoint != null)
+            if (waypoint != null &&
+                TryMoveTo(waypoint.position))
             {
-                NavMeshHit hit;
-
-                bool validPosition =
-                    NavMesh.SamplePosition(
-                        waypoint.position,
-                        out hit,
-                        0.75f,
-                        agent.areaMask
-                    );
-
-                if (validPosition)
-                {
-                    NavMeshPath path = new NavMeshPath();
-
-                    bool pathFound =
-                        agent.CalculatePath(
-                            hit.position,
-                            path
-                        );
-
-                    if (pathFound &&
-                        path.status ==
-                        NavMeshPathStatus.PathComplete)
-                    {
-                        agent.isStopped = false;
-
-                        if (agent.SetPath(path))
-                        {
-                            Debug.Log(
-                                "CURATOR AI: Moving to " +
-                                waypoint.name
-                            );
-
-                            return;
-                        }
-                    }
-                }
+                return;
             }
 
-            Debug.LogWarning(
-                "CURATOR AI: Skipping invalid waypoint " +
-                currentWaypointIndex
-            );
-
-            currentWaypointIndex =
-                (currentWaypointIndex + 1) %
-                patrolWaypoints.Length;
+            AdvanceWaypoint();
         }
 
-        agent.isStopped = true;
-        agent.ResetPath();
+        StopMovement();
 
         Debug.LogError(
-            "CURATOR AI: No reachable patrol waypoints."
+            "CURATOR AI: No reachable patrol waypoints.",
+            this
         );
 
         enabled = false;
     }
 
+    private void AdvanceWaypoint()
+    {
+        currentWaypointIndex =
+            (currentWaypointIndex + 1) %
+            patrolWaypoints.Length;
+    }
+
     private bool HasReachedDestination()
     {
         if (agent.pathPending)
-        {
             return false;
-        }
 
         if (float.IsInfinity(agent.remainingDistance))
-        {
             return false;
-        }
 
         if (agent.remainingDistance >
-            agent.stoppingDistance + 0.05f)
+            agent.stoppingDistance + 0.1f)
         {
             return false;
         }
 
-        return agent.velocity.sqrMagnitude <= 0.01f;
+        return agent.velocity.sqrMagnitude < 0.04f;
     }
 
-    private void BeginWaypointWait()
+    private bool NavigationFailed()
     {
+        if (agent.pathPending)
+            return false;
+
+        if (agent.pathStatus !=
+            NavMeshPathStatus.PathComplete)
+        {
+            return true;
+        }
+
+        if (!agent.hasPath)
+            return true;
+
+        if (agent.velocity.sqrMagnitude < 0.01f)
+        {
+            stuckTimer += Time.deltaTime;
+
+            return stuckTimer >= config.stuckTimeout;
+        }
+
+        stuckTimer = 0f;
+
+        return false;
+    }
+
+    private void StopMovement()
+    {
+        if (agent == null || !agent.isOnNavMesh)
+            return;
+
         agent.isStopped = true;
+        agent.ResetPath();
+    }
 
-        isWaiting = true;
-        waitTimer = config.waypointWaitTime;
+    public void ResetCurator()
+    {
+        if (agent == null || !agent.isOnNavMesh)
+            return;
 
-        Debug.Log(
-            "CURATOR AI: Reached " +
-            patrolWaypoints[currentWaypointIndex].name +
-            ". Waiting."
-        );
+        playerContained = false;
+
+        lostTargetTimer = 0f;
+        currentWaypointIndex = 0;
+
+        hearing.ClearRecentNoise();
+
+        ChangeState(CuratorState.Patrol, true);
     }
 
     private void OnDrawGizmosSelected()
     {
-        if (config == null ||
-            !config.showDebugGizmos)
-        {
+        if (config == null || !config.showDebugGizmos)
             return;
+
+        switch (currentState)
+        {
+            case CuratorState.Patrol:
+                Gizmos.color = Color.cyan;
+                break;
+
+            case CuratorState.Investigate:
+                Gizmos.color = Color.yellow;
+                break;
+
+            case CuratorState.Chase:
+                Gizmos.color = Color.red;
+                break;
+
+            case CuratorState.Contain:
+                Gizmos.color = Color.magenta;
+                break;
+
+            case CuratorState.Return:
+                Gizmos.color = Color.green;
+                break;
         }
 
-        if (patrolWaypoints == null ||
-            patrolWaypoints.Length == 0)
-        {
-            return;
-        }
+        Gizmos.DrawWireSphere(
+            transform.position,
+            config.interactionDistance
+        );
 
-        for (int i = 0;
-             i < patrolWaypoints.Length;
-             i++)
+        if (Application.isPlaying)
         {
-            Transform waypoint = patrolWaypoints[i];
-
-            if (waypoint == null)
+            if (currentState == CuratorState.Investigate)
             {
-                continue;
+                Gizmos.DrawWireSphere(
+                    investigationPosition,
+                    0.5f
+                );
+
+                Gizmos.DrawLine(
+                    transform.position,
+                    investigationPosition
+                );
             }
 
-            Gizmos.color =
-                i == currentWaypointIndex
-                ? Color.green
-                : new Color(0.85f, 0.65f, 0.25f);
-
-            Gizmos.DrawSphere(
-                waypoint.position,
-                0.18f
-            );
-
-            Gizmos.DrawWireSphere(
-                waypoint.position,
-                0.4f
-            );
-
-            int nextIndex =
-                (i + 1) % patrolWaypoints.Length;
-
-            Transform nextWaypoint =
-                patrolWaypoints[nextIndex];
-
-            if (nextWaypoint != null)
+            if (currentState == CuratorState.Chase)
             {
+                Gizmos.DrawWireSphere(
+                    lastKnownTargetPosition,
+                    0.5f
+                );
+
                 Gizmos.DrawLine(
+                    transform.position,
+                    lastKnownTargetPosition
+                );
+            }
+        }
+
+        if (patrolWaypoints == null)
+            return;
+
+        Gizmos.color = new Color(
+            0.85f, 0.65f, 0.25f
+        );
+
+        foreach (Transform waypoint in patrolWaypoints)
+        {
+            if (waypoint != null)
+            {
+                Gizmos.DrawWireSphere(
                     waypoint.position,
-                    nextWaypoint.position
+                    0.35f
                 );
             }
         }
