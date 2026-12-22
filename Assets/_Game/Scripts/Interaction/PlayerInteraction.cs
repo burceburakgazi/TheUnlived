@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 using TMPro;
@@ -304,7 +303,13 @@ public class PlayerInteraction : MonoBehaviour
 
             currentInteractable = null;
 
-            ShowPrompt("Press E to Drop | Q to Anchor");
+            var brass = heldObject.GetComponent<LuciaBrassKey>();
+            if (brass && brass.puzzle)
+            {
+                brass.puzzle.KeyTaken();
+                ShowPrompt("[Q] Anchor brass key | [R] Return to case");
+            }
+            else ShowPrompt("Press E to Drop | Q to Anchor");
         }
         else
         {
@@ -333,6 +338,10 @@ public class PlayerInteraction : MonoBehaviour
         {
             return;
         }
+
+        if (heldObject.GetComponent<LuciaBrassKey>() &&
+            realityManager.CurrentReality != RealityType.A)
+            return;
 
         if (heldObject.IsAnchored &&
             !heldObject.CanRemoveAnchor(
@@ -385,6 +394,29 @@ public class PlayerInteraction : MonoBehaviour
                 );
             }
 
+            return;
+        }
+
+        var key = heldObject.GetComponent<LuciaBrassKey>();
+        if (key != null)
+        {
+            var drawer = currentInteractable as LuciaLockedDrawer;
+            bool atLock = drawer && drawer.puzzle == key.puzzle;
+            bool otherAnchor = realityAnchor && realityAnchor.AnchoredObject &&
+                realityAnchor.AnchoredObject != heldObject;
+            ShowPrompt(atLock ? "[E] Unlock drawer with brass key" :
+                otherAnchor ? "Anchor occupied | [R] Return key to case" :
+                !heldObject.IsAnchored ? "[Q] Anchor key | [R] Return to case" :
+                realityManager && realityManager.CurrentReality == RealityType.B
+                    ? "Key anchored - find the desk drawer | [R] Return to case"
+                    : "Key anchored - use terminal | [Q] Unanchor | [R] Return to case");
+            bool unlock = atLock && pressedE;
+            bool putBack = !atLock && keyboard != null && keyboard.rKey.wasPressedThisFrame;
+            if ((unlock || putBack) && key.puzzle && key.puzzle.UseKey(heldObject, realityAnchor, unlock))
+            {
+                heldObject = null;
+                ClearInteraction();
+            }
             return;
         }
 
