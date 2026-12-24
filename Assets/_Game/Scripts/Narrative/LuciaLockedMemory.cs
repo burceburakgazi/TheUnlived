@@ -89,18 +89,24 @@ public sealed class LuciaLockedMemory : MonoBehaviour
 
     public void Inspect()
     {
-        if (!Ready || opening) return;
+        if (!Ready || opening || reading) return;
         if (!IsOpen)
         {
             archive.RecordLock();
             hint.Interact();
             return;
         }
-        offer.Interact();
-        if (OfferRead) return;
-        OfferRead = true;
+        string text=offer.detail.Replace("The Unlived","Platform 17");
+        if(OfferRead){MuseumFlow116.ReadOffer(text,null);return;}
+        reading=MuseumFlow116.ReadOffer(text,()=>StartCoroutine(RevealOffer()));
+    }
+    bool reading;
+    IEnumerator RevealOffer()
+    {
+        yield return new WaitForSeconds(1.25f);
+        OfferRead=true;
         archive.RecordOffer();
         opportunity.gameObject.SetActive(true);
-        Debug.Log("LUCIA: Offer read | Opportunity unlocked", this);
+        reading=false;
     }
 }

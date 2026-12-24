@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -13,9 +14,25 @@ public class CuratorAI : MonoBehaviour
     [Header("Patrol Route")]
     [SerializeField] private Transform[] patrolWaypoints;
 
+    [Header("Gallery patrol 116.1")]
+    [SerializeField] private bool useGalleryPatrol = true;
+    [SerializeField, Min(0f)] private float galleryLongPause = 8f;
+    [SerializeField, Min(0f)] private float galleryShortPause = 1.5f;
+    [SerializeField, Min(90f)] private float galleryTurnSpeed = 270f;
+
+    private bool galleryRouteBuilt;
+    private Transform galleryRouteRoot;
+    private float[] galleryWaits;
+
     [Header("Perception References")]
     [SerializeField] private NPCPerception perception;
     [SerializeField] private NPCHearing hearing;
+
+    [Header("Chase escape")]
+    [SerializeField, Min(5f)] private float escapeDistance = 10f;
+    [SerializeField, Min(0f)] private float returnSeconds = 4f;
+    private float closestDistance;
+    private float returnRemaining;
 
     [Header("Runtime State")]
     [SerializeField] private CuratorState currentState =
@@ -45,6 +62,8 @@ public class CuratorAI : MonoBehaviour
     public bool IsChasing =>
         currentState == CuratorState.Chase;
 
+    public bool ProtectedTarget { get; set; }
+    public float PursuitSpeed { get; set; }
     public bool IsContained => playerContained;
 
     public event Action<CuratorState> OnStateChanged;
@@ -63,6 +82,7 @@ public class CuratorAI : MonoBehaviour
 
     private void Start()
     {
+        BuildGalleryRoute();
         if (!ValidateSetup())
         {
             enabled = false;
@@ -71,7 +91,7 @@ public class CuratorAI : MonoBehaviour
 
         ApplyConfiguration();
 
-        currentWaypointIndex = 0;
+        currentWaypointIndex = galleryRouteBuilt ? NearestGalleryStop() : 0;
         playerContained = false;
 
         ChangeState(CuratorState.Patrol, true);
@@ -86,7 +106,15 @@ public class CuratorAI : MonoBehaviour
 
         UpdateTargetDistance();
 
-        if (perception.CanSeeTarget &&
+        returnRemaining = Mathf.Max(0f, returnRemaining - Time.deltaTime);
+        // A player who walks back up to the Curator can still be spotted.
+        if (distanceToTarget <= 5f && perception.CanSeeTarget)
+            returnRemaining = 0f;
+
+        if (returnRemaining > 0f && hearing.HasRecentNoise)
+            hearing.ClearRecentNoise();
+
+        if (returnRemaining <= 0f && perception.CanSeeTarget &&
             currentState != CuratorState.Chase)
         {
             lastKnownTargetPosition =
@@ -211,7 +239,8 @@ public class CuratorAI : MonoBehaviour
 
             case CuratorState.Chase:
 
-                agent.speed = config.chaseSpeed;
+                closestDistance = distanceToTarget;
+                agent.speed = PursuitSpeed>0 ? PursuitSpeed : config.chaseSpeed;
                 lostTargetTimer = 0f;
 
                 hearing.ClearRecentNoise();
@@ -251,6 +280,19 @@ public class CuratorAI : MonoBehaviour
 
         if (isWaiting)
         {
+            if (galleryRouteBuilt)
+            {
+                var marker = patrolWaypoints[currentWaypointIndex];
+                if (marker)
+                {
+                    var desired = Quaternion.LookRotation(marker.forward, Vector3.up);
+                    transform.rotation = Quaternion.RotateTowards(
+                        transform.rotation, desired, galleryTurnSpeed * Time.deltaTime);
+                    // Count the viewing time after turning, not during the turn.
+                    if (Quaternion.Angle(transform.rotation, desired) > 5f)
+                        return;
+                }
+            }
             waitTimer -= Time.deltaTime;
 
             if (waitTimer <= 0f)
@@ -266,12 +308,15 @@ public class CuratorAI : MonoBehaviour
         if (agent.pathPending)
             return;
 
-        if (HasReachedDestination())
+        if (HasReachedDestination() ||
+            (galleryRouteBuilt && patrolWaypoints[currentWaypointIndex] &&
+            Vector3.Distance(transform.position, patrolWaypoints[currentWaypointIndex].position) <=
+                agent.stoppingDistance + .18f && agent.velocity.sqrMagnitude < .04f))
         {
             StopMovement();
 
             isWaiting = true;
-            waitTimer = config.waypointWaitTime;
+            waitTimer = galleryRouteBuilt ? galleryWaits[currentWaypointIndex] : config.waypointWaitTime;
 
             return;
         }
@@ -320,6 +365,20 @@ public class CuratorAI : MonoBehaviour
 
     private void UpdateChase()
     {
+        // Keep long-range sightings meaningful. A distant player has to
+        // open the gap, not just stand still at the edge of the sight cone.
+        closestDistance = Mathf.Min(closestDistance, distanceToTarget);
+        float limit = Mathf.Max(escapeDistance, closestDistance + 1f);
+        if (distanceToTarget >= limit ||
+            (distanceToTarget >= escapeDistance && !perception.CanSeeTarget))
+        {
+            returnRemaining = returnSeconds;
+            lostTargetTimer = 0f;
+            hearing.ClearRecentNoise();
+            ChangeState(CuratorState.Return);
+            return;
+        }
+
         bool canSeePlayer = perception.CanSeeTarget;
 
         if (canSeePlayer)
@@ -329,8 +388,13 @@ public class CuratorAI : MonoBehaviour
             lastKnownTargetPosition =
                 perception.LastKnownPosition;
 
-            if (distanceToTarget <=
-                config.interactionDistance)
+            if (ProtectedTarget && distanceToTarget < 3.2f)
+            {
+                if(!agent.isStopped) StopMovement();
+                repathTimer=0f;
+                return;
+            }
+            if (!ProtectedTarget && distanceToTarget <= config.interactionDistance)
             {
                 ChangeState(CuratorState.Contain);
                 return;
@@ -378,7 +442,14 @@ public class CuratorAI : MonoBehaviour
 
         if (HasReachedDestination())
         {
+            int reached = currentWaypointIndex;
             ChangeState(CuratorState.Patrol);
+            if (galleryRouteBuilt && enabled && reached == currentWaypointIndex)
+            {
+                StopMovement();
+                isWaiting = true;
+                waitTimer = galleryWaits[currentWaypointIndex];
+            }
             return;
         }
 
@@ -564,15 +635,187 @@ public class CuratorAI : MonoBehaviour
         agent.ResetPath();
     }
 
+    // Generate markers only during Play, without modifying the saved Museum scene.
+    // Choose a connected loop on the west side and retain the authored route if
+    // the gallery or baked NavMesh is different on this installation.
+    private void BuildGalleryRoute()
+    {
+        if (!useGalleryPatrol || galleryRouteBuilt || !agent || !agent.isOnNavMesh)
+            return;
+        var desk = GameObject.Find("LuciaDeskSpot");
+        if (!desk || desk.transform.position.x < 6f ||
+            desk.transform.position.z < 33f || desk.transform.position.z > 40f)
+            return;
+
+        var filter = new NavMeshQueryFilter
+        {
+            agentTypeID = agent.agentTypeID,
+            areaMask = agent.areaMask
+        };
+        float y = desk.transform.position.y;
+        // South aisle, west gallery, north-west gallery, north aisle.
+        // Both long stops look toward the western exhibits, away from Lucia.
+        var goals = new[]
+        {
+            new Vector3(1.2f, y, 29.8f),
+            new Vector3(-5.8f, y, 31.4f),
+            new Vector3(-5.8f, y, 39.7f),
+            new Vector3(1.2f, y, 41.0f)
+        };
+        var directions = new[]
+        {
+            Vector3.left, Vector3.left, Vector3.left, Vector3.back
+        };
+        var waits = new[]
+        {
+            galleryShortPause, galleryLongPause, galleryLongPause, galleryShortPause
+        };
+        var names = new[]
+        {
+            "01 - South aisle", "02 - West exhibits (long pause)",
+            "03 - North-west exhibits (long pause)", "04 - North aisle"
+        };
+
+        var choices = new List<Vector3>[goals.Length];
+        for (int i = 0; i < goals.Length; i++)
+        {
+            choices[i] = new List<Vector3>();
+            foreach (float dz in new[] { 0f, -1.1f, 1.1f, -2.1f, 2.1f })
+            foreach (float dx in new[] { 0f, -1.2f, 1.2f, -2.4f, 2.4f })
+            {
+                Vector3 requested = goals[i] + new Vector3(dx, 0f, dz);
+                if (!NavMesh.SamplePosition(requested, out var hit, .65f, filter))
+                    continue;
+                Vector3 p = hit.position;
+                if (Mathf.Abs(p.y - y) > .65f || p.z < 28f || p.z > 42.4f ||
+                    p.x < -9.5f || p.x > 3.5f)
+                    continue;
+                if ((i == 1 || i == 2) && p.x > -3.5f)
+                    continue;
+                if (!NavMesh.FindClosestEdge(p, out var edge, filter) ||
+                    edge.distance < .2f)
+                    continue;
+                if (choices[i].Exists(q => (p - q).sqrMagnitude < .35f * .35f))
+                    continue;
+                choices[i].Add(p);
+            }
+            choices[i].Sort((a,b) =>
+                (a-goals[i]).sqrMagnitude.CompareTo((b-goals[i]).sqrMagnitude));
+            if (choices[i].Count > 12)
+                choices[i].RemoveRange(12, choices[i].Count - 12);
+            if (choices[i].Count == 0)
+            {
+                Debug.LogWarning("CURATOR PATROL: No clear gallery stop " + names[i] +
+                                 ". Keeping existing route.", this);
+                return;
+            }
+        }
+
+        var selected = new Vector3[goals.Length];
+        var path = new NavMeshPath();
+        var connections = new Dictionary<(Vector3, Vector3), bool>();
+        bool Connected(Vector3 from, Vector3 to)
+        {
+            if (connections.TryGetValue((from, to), out bool valid)) return valid;
+            valid = Vector3.Distance(from,to) >= 3.0f &&
+                NavMesh.CalculatePath(from, to, filter, path) &&
+                path.status == NavMeshPathStatus.PathComplete;
+            if (valid)
+            {
+                float length = 0f;
+                var corners = path.corners;
+                for (int k = 0; k < corners.Length; k++)
+                {
+                    var corner = corners[k];
+                    // A route must not take a detour through Lucia's desk
+                    // or the neighbouring hall.
+                    if (corner.x > 4.0f || corner.z < 27.5f || corner.z > 43f)
+                    { valid = false; break; }
+                    if (k > 0) length += Vector3.Distance(corners[k-1], corner);
+                }
+                valid &= length <= Vector3.Distance(from,to) * 2.0f + 1.0f;
+            }
+            connections[(from,to)] = valid;
+            return valid;
+        }
+        bool Select(int i)
+        {
+            if (i == selected.Length)
+                return Connected(selected[i-1], selected[0]);
+            foreach (var candidate in choices[i])
+            {
+                if (i > 0 && !Connected(selected[i-1], candidate)) continue;
+                if (i == 0 && (!agent.CalculatePath(candidate, path) ||
+                                path.status != NavMeshPathStatus.PathComplete)) continue;
+                selected[i] = candidate;
+                if (Select(i+1)) return true;
+            }
+            return false;
+        }
+        if (!Select(0))
+        {
+            Debug.LogWarning("CURATOR PATROL: No complete west gallery loop. Keeping existing route.", this);
+            return;
+        }
+
+        var root = new GameObject("CuratorPatrolRoute_116_1");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root, gameObject.scene);
+        galleryRouteRoot = root.transform;
+        var markers = new Transform[selected.Length];
+        for (int i = 0; i < selected.Length; i++)
+        {
+            var marker = new GameObject(names[i]).transform;
+            marker.SetParent(galleryRouteRoot, false);
+            marker.SetPositionAndRotation(selected[i],
+                Quaternion.LookRotation(directions[i], Vector3.up));
+            markers[i] = marker;
+        }
+        patrolWaypoints = markers;
+        galleryWaits = waits;
+        galleryRouteBuilt = true;
+        Debug.Log("CURATOR PATROL 116.1: West gallery loop ready. Four stops, two long outward pauses.", this);
+    }
+
+    private int NearestGalleryStop()
+    {
+        int nearest = 0;
+        float best = float.PositiveInfinity;
+        var path = new NavMeshPath();
+        for (int i = 0; i < patrolWaypoints.Length; i++)
+        {
+            if (!patrolWaypoints[i] ||
+                !agent.CalculatePath(patrolWaypoints[i].position, path) ||
+                path.status != NavMeshPathStatus.PathComplete)
+                continue;
+            float distance = 0f;
+            var corners = path.corners;
+            for (int k = 1; k < corners.Length; k++)
+                distance += Vector3.Distance(corners[k-1], corners[k]);
+            if (distance < best)
+            {
+                best = distance;
+                nearest = i;
+            }
+        }
+        return nearest;
+    }
+
+    private void OnDestroy()
+    {
+        if (galleryRouteRoot) Destroy(galleryRouteRoot.gameObject);
+    }
+
     public void ResetCurator()
     {
         if (agent == null || !agent.isOnNavMesh)
             return;
 
         playerContained = false;
+        returnRemaining = 0f;
 
         lostTargetTimer = 0f;
-        currentWaypointIndex = 0;
+        BuildGalleryRoute();
+        currentWaypointIndex = galleryRouteBuilt ? NearestGalleryStop() : 0;
 
         hearing.ClearRecentNoise();
 
@@ -656,6 +899,8 @@ public class CuratorAI : MonoBehaviour
                     waypoint.position,
                     0.35f
                 );
+                if (galleryRouteBuilt)
+                    Gizmos.DrawRay(waypoint.position + Vector3.up * .4f, waypoint.forward * 1.6f);
             }
         }
     }

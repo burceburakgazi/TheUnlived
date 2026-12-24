@@ -50,6 +50,6 @@ public sealed class LuciaDeskView : MonoBehaviour
             : (fromWriter ? "Next coffee's on me." : "You said that yesterday.");
         until=Time.time+(unlocked?5f:3.5f);
         note.alpha=1;
-        if(unlocked) Debug.Log("LUCIA: Coffee for Two unlocked.",this);
+        if(unlocked) { author.text="EASTER EGG FOUND!  /  COFFEE FOR TWO"; MuseumFlow116.Sound("Shimmer",.7f); }
     }
 }

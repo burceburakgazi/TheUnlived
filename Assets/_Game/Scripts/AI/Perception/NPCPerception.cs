@@ -25,6 +25,15 @@ public class NPCPerception : MonoBehaviour
     [SerializeField] private Vector3 lastKnownPosition;
 
     private float perceptionTimer;
+    private float customRange, customAngle;
+    private float RangeLimit => customRange>0 ? customRange : config.visionRange;
+    private float Cone => customAngle>0 ? customAngle : config.visionAngle;
+    public void SetCuratorVision(float distance,float degrees)
+    {
+        customRange=distance;
+        customAngle=degrees;
+        perceptionTimer=0;
+    }
 
     public bool CanSeeTarget => canSeeTarget;
 
@@ -66,7 +75,7 @@ public class NPCPerception : MonoBehaviour
 
         perceptionTimer = Mathf.Max(
             0.05f,
-            config.perceptionInterval
+            customRange>0 ? .1f : config.perceptionInterval
         );
 
         EvaluateTarget();
@@ -82,12 +91,12 @@ public class NPCPerception : MonoBehaviour
         targetDistance = direction.magnitude;
 
         targetInRange =
-            targetDistance <= config.visionRange;
+            targetDistance <= RangeLimit;
 
         Vector3 flatDirection = direction;
         flatDirection.y = 0f;
 
-        Vector3 flatForward = eyePoint.forward;
+        Vector3 flatForward = customRange>0 ? transform.forward : eyePoint.forward;
         flatForward.y = 0f;
 
         if (flatDirection.sqrMagnitude < 0.001f)
@@ -104,11 +113,12 @@ public class NPCPerception : MonoBehaviour
 
         targetInVisionCone =
             targetInRange &&
-            targetAngle <= config.visionAngle * 0.5f;
+            targetAngle <= Cone * 0.5f;
 
         hasLineOfSight =
             targetInVisionCone &&
-            CheckLineOfSight(direction);
+            (CheckLineOfSight(direction) ||
+             (customRange>0 && CheckLineOfSight(direction+Vector3.up*.18f)));
 
         canSeeTarget =
             targetInRange &&
@@ -194,14 +204,14 @@ public class NPCPerception : MonoBehaviour
 
         Vector3 origin = eyePoint.position;
 
-        Vector3 forward = eyePoint.forward;
+        Vector3 forward = customRange>0 ? transform.forward : eyePoint.forward;
         forward.y = 0f;
         forward.Normalize();
 
         float halfAngle =
-            config.visionAngle * 0.5f;
+            Cone * 0.5f;
 
-        float range = config.visionRange;
+        float range = RangeLimit;
 
         Gizmos.color = canSeeTarget
             ? Color.green
@@ -296,3 +306,4 @@ public class NPCPerception : MonoBehaviour
         }
     }
 }
+
