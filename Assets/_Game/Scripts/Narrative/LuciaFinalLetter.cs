@@ -127,6 +127,10 @@ public sealed class LuciaFinalLetter : Interactable
     float held;
     Transform[] stands=new Transform[2];
     public bool Carrying => carrying;
+    public GameObject Page => page;
+    Sprite paperSprite;
+    // For mouse buttons: 0 closed, 1-2 letter pages, 3 ending text, 4 credits, 5 finished.
+    public int PopupPage => !Open ? 0 : ending ? (done ? 5 : curtain ? 4 : 3) : last ? 2 : 1;
     void InstallChoices(Material wood,Material green,Material gold,Material paper)
     {
         var pick=orb.gameObject.AddComponent<LuciaFinalTarget>();
@@ -221,8 +225,9 @@ public sealed class LuciaFinalLetter : Interactable
           ?"Jason closed the book. This time he left the last page as Lucia had written it.\n\nOutside, a train pulled away. He kept walking.\n\nSome lives are meant to be remembered, not lived again."
           :"The bell above the bookshop door rang. Lucia set down two cups.\n\nBehind Jason, the exit gave way to a brass plaque.\n\nEXHIBITION 02   /   JASON\nTHE MAN WHO NEVER LEFT";
         result=side;
+        MuseumEasterEggs.Ending(side);
         creditsStarted=Time.unscaledTime;
-        footer.text="THE UNLIVED      /      [E] Credits";
+        footer.text="THE UNLIVED";
     }
     void LateUpdate()
     {
@@ -259,8 +264,14 @@ public sealed class LuciaFinalLetter : Interactable
     {
         var shade=Panel(journal.hud.transform.parent,Vector2.zero,Vector2.one,new Color(0,.04f,.05f,.96f));
         page=shade.gameObject;
-        var frameRect=Panel(shade,new Vector2(.135f,.055f),new Vector2(.865f,.945f),new Color32(210,160,80,255));
-        var sheet=Panel(frameRect,new Vector2(.005f,.007f),new Vector2(.995f,.993f),new Color32(250,234,202,255));
+        var sheet=Panel(shade,new Vector2(.22f,.035f),new Vector2(.78f,.965f),new Color32(250,234,202,255));
+        var paper=Resources.Load<Texture2D>("Menu/Paper");
+        if(paper)
+        {
+            paperSprite=Sprite.Create(paper,new Rect(0,0,paper.width,paper.height),Vector2.one*.5f);
+            var image=sheet.GetComponent<Image>();
+            image.sprite=paperSprite; image.color=Color.white;
+        }
         heading=Label(sheet,.86f,.98f,44,true);
         body=Label(sheet,.125f,.85f,36);
         body.alignment=TextAlignmentOptions.MidlineLeft;
@@ -290,7 +301,7 @@ public sealed class LuciaFinalLetter : Interactable
         body.alignment=TextAlignmentOptions.MidlineLeft;
         last=end;
         body.text=end?Second:First;
-        footer.text=end?"2 / 2      [A] Previous      [E] Close":"1 / 2      [E] Continue      [Esc] Back";
+        footer.text=end?"2 / 2":"1 / 2";
     }
     void Update()
     {
@@ -368,7 +379,7 @@ public sealed class LuciaFinalLetter : Interactable
         section=CreditLine(content,"",.625f,.72f,34,gold,true);
         feature=CreditLine(content,"",.405f,.62f,92,ivory,true);
         note=CreditLine(content,"",.24f,.39f,36,ivory,false);
-        skip=CreditLine(sheet,"[Space]   Skip credits",.095f,.18f,26,gold,false);
+        skip=CreditLine(sheet,"",.095f,.18f,26,gold,false);
         Cursor.lockState=CursorLockMode.None;
         Cursor.visible=true;
     }
@@ -420,7 +431,7 @@ public sealed class LuciaFinalLetter : Interactable
                 section.text="THE UNLIVED";
                 feature.text="The End";
                 note.text="Thank you for playing.";
-                skip.text="[Esc]   Exit";
+                skip.text="";
                 done=true;
             }
         }
@@ -449,6 +460,7 @@ public sealed class LuciaFinalLetter : Interactable
     {
         if(curtain) Destroy(curtain.gameObject);
         if(page) Destroy(page);
+        if(paperSprite) Destroy(paperSprite);
         foreach(var m in palette) if(m) Destroy(m);
     }
 }

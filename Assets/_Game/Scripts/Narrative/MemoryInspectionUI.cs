@@ -36,6 +36,8 @@ public class MemoryInspectionUI : MonoBehaviour
 
     public bool IsOpen { get; private set; }
 
+    public GameObject Panel => memoryBackground;
+
     public bool IsAnimating { get; private set; }
 
     public int ClosedFrame { get; private set; } = -1;

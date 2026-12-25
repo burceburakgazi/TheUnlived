@@ -6,10 +6,10 @@ using UnityEngine.InputSystem;
 using TMPro;
 
 [DefaultExecutionOrder(-800)]
-public sealed class MuseumFlow116 : MonoBehaviour
+public sealed partial class MuseumFlow116 : MonoBehaviour
 {
     public static MuseumFlow116 Instance {get;private set;}
-    enum Mode { Game, Title, Intro, Pause, Offer, Settings }
+    enum Mode { Game, Title, Intro, Pause, Offer, Settings, Story }
     Mode settingsReturn;
     Mode mode;
     LuciaJournal journal;
@@ -22,8 +22,6 @@ public sealed class MuseumFlow116 : MonoBehaviour
     static bool restart;
     AudioSource audioSource, musicSource;
     float masterVolume, effectsVolume, musicVolume;
-    GUIStyle head,body,small;
-    Texture2D panel,hover,down,brass,background;
     public static bool Protected => Instance && Instance.mode!=Mode.Game;
     public static float Effects => Instance ? Instance.effectsVolume : 1f;
     public static float MusicLevel => Instance ? Instance.musicVolume : 1f;
@@ -76,6 +74,9 @@ public sealed class MuseumFlow116 : MonoBehaviour
         if(!journal){enabled=false;return;}
         gameObject.AddComponent<MuseumUI117>().Install(journal);
         gameObject.AddComponent<MuseumAudio>();
+        gameObject.AddComponent<MuseumPopups>();
+        gameObject.AddComponent<MuseumDecor>().Install(journal.desk.manager);
+        gameObject.AddComponent<MuseumEasterEggs>().Install(journal);
         if(!journal.GetComponent<LuciaOrbLabels>())journal.gameObject.AddComponent<LuciaOrbLabels>();
         controls=journal.controls.Where(c=>c).Distinct().ToArray();
         if(restart){restart=false;mode=Mode.Game;return;}
@@ -164,7 +165,9 @@ public sealed class MuseumFlow116 : MonoBehaviour
     void LateUpdate(){if(relock){relock=false;Cursor.lockState=CursorLockMode.Locked;Cursor.visible=false;}}
     void Update()
     {
-        if(!journal || Keyboard.current==null)return;
+        if(!journal)return;
+        UpdateIntroMusic();
+        if(Keyboard.current==null)return;
         var k=Keyboard.current;
         if(mode==Mode.Game)
         {
@@ -174,6 +177,13 @@ public sealed class MuseumFlow116 : MonoBehaviour
             return;
         }
         if(mode==Mode.Intro && Time.unscaledTime-started>=30){Resume();return;}
+        if(mode==Mode.Story)
+        {
+            float age=Time.unscaledTime-started;
+            bool skip=age>.4f && (k.spaceKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame);
+            if(skip || age>=ShotSeconds*ShotCount)Enter(Mode.Intro);
+            return;
+        }
         if(Time.unscaledTime-started<.2f)return;
         if(mode==Mode.Pause && k.escapeKey.wasPressedThisFrame){Sound("Press");Resume();}
         if(mode==Mode.Settings && k.escapeKey.wasPressedThisFrame){Sound("Press");CloseSettings();}
@@ -185,96 +195,6 @@ public sealed class MuseumFlow116 : MonoBehaviour
         var cb=offerComplete;offerComplete=null;
         Sound("Press");Resume();cb?.Invoke();
     }
-    Texture2D Tex(Color c){var t=new Texture2D(1,1);t.SetPixel(0,0,c);t.Apply();return t;}
-    void Styles()
-    {
-        if(head!=null)return;
-        Color gold=new Color32(222,188,118,255),ivory=new Color32(248,237,213,255);
-        panel=Tex(new Color32(11,27,31,250));hover=Tex(new Color32(45,79,77,255));down=Tex(new Color32(130,100,54,255));
-        brass=Tex(new Color32(196,157,84,255));background=Tex(new Color32(7,17,21,255));
-        head=new GUIStyle(GUI.skin.label){fontSize=58,alignment=TextAnchor.MiddleCenter,wordWrap=true,fontStyle=FontStyle.Bold};head.normal.textColor=gold;
-        body=new GUIStyle(GUI.skin.label){fontSize=29,alignment=TextAnchor.MiddleCenter,wordWrap=true};body.normal.textColor=ivory;
-        small=new GUIStyle(body){fontSize=21};small.normal.textColor=gold;
-    }
-    bool Button(Rect rect,string label)
-    {
-        bool over=rect.Contains(Event.current.mousePosition);
-        bool pressed=over && Mouse.current!=null && Mouse.current.leftButton.isPressed;
-        if(Event.current.type==EventType.Repaint)
-        {
-            var visual=rect;
-            if(pressed){visual.position+=new Vector2(7,4);visual.size-=new Vector2(14,8);}
-            GUI.DrawTexture(visual,brass);
-            GUI.DrawTexture(new Rect(visual.x+2,visual.y+2,visual.width-4,visual.height-4),
-                pressed?down:over?hover:panel);
-            GUI.Label(visual,label,body);
-        }
-        // Input rectangle remains stable while only the visible surface shrinks.
-        if(!GUI.Button(rect,GUIContent.none,GUIStyle.none))return false;
-        Sound("Press",.65f);return true;
-    }
-    float VolumeRow(float y,string label,float value)
-    {
-        var left=new GUIStyle(small){alignment=TextAnchor.MiddleLeft};
-        GUI.Label(new Rect(430,y,330,48),label,left);
-        float next=GUI.HorizontalSlider(new Rect(755,y+17,310,28),value,0,1);
-        GUI.Label(new Rect(1080,y,95,48),Mathf.RoundToInt(next*100)+"%",small);
-        return next;
-    }
-    void OnGUI()
-    {
-        if(mode==Mode.Game || resetting)return;
-        Styles();
-        GUI.depth=-100;
-        var previous=GUI.matrix;
-        float s=Mathf.Min(Screen.width/1600f,Screen.height/900f);
-        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),background);
-        GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1600*s)/2,(Screen.height-900*s)/2,0),Quaternion.identity,Vector3.one*s);
-        GUI.DrawTexture(new Rect(298,88,1004,724),brass);
-        GUI.DrawTexture(new Rect(300,90,1000,720),panel);
-        GUI.DrawTexture(new Rect(360,232,880,2),brass);
-        string title=mode==Mode.Title?"THE UNLIVED":mode==Mode.Pause?"PAUSED":mode==Mode.Offer?"WESTBRIDGE PUBLISHING":mode==Mode.Settings?"SETTINGS":"THE MUSEUM OF UNLIVED CHOICES";
-        GUI.Label(new Rect(360,125,880,110),title,head);
-        if(mode==Mode.Title)
-        {
-            GUI.Label(new Rect(380,248,840,65),"Every choice leaves a life behind.",body);
-            if(Button(new Rect(580,350,440,70),"Begin")){Enter(Mode.Intro);}
-            if(Button(new Rect(580,442,440,70),"Settings"))OpenSettings();
-            if(Button(new Rect(580,534,440,70),"Exit"))Quit();
-        }
-        else if(mode==Mode.Pause)
-        {
-            if(Button(new Rect(580,280,440,70),"Resume"))Resume();
-            if(Button(new Rect(580,372,440,70),"Settings"))OpenSettings();
-            if(Button(new Rect(580,464,440,70),"Restart from beginning"))Restart();
-            if(Button(new Rect(580,556,440,70),"Exit"))Quit();
-        }
-        else if(mode==Mode.Settings)
-        {
-            masterVolume=VolumeRow(290,"Master volume",masterVolume);
-            effectsVolume=VolumeRow(385,"Sound effects",effectsVolume);
-            musicVolume=VolumeRow(480,"Music",musicVolume);
-            ApplyAudio();
-            if(Button(new Rect(400,624,345,70),"Reset defaults"))
-            { masterVolume=1;effectsVolume=.85f;musicVolume=.7f;ApplyAudio(); }
-            if(Button(new Rect(855,624,345,70),"Back"))CloseSettings();
-        }
-        else if(mode==Mode.Offer)
-        {
-            GUI.Label(new Rect(400,235,800,45),"LONDON   /   PRIVATE CORRESPONDENCE",small);
-            GUI.Label(new Rect(420,310,760,290),offerText,body);
-            if(Button(new Rect(580,660,440,70),"Close letter  [E]"))FinishOffer();
-        }
-        else
-        {
-            float age=Time.unscaledTime-started;
-            string message=age<10?"Jason enters a museum of lives that could have been.\n\nLucia's decision changed everything.":age<20?"Explore both realities. Compare what Lucia left behind.\n\nRestore three memories to reach the final exhibition.":"WASD  Move     SHIFT  Sprint     SPACE  Jump\nE  Interact     Q  Anchor     J  Journal\nZ  Zoom     H  Echo guide     ESC  Pause";
-            GUI.Label(new Rect(395,280,810,310),message,body);
-            GUI.Label(new Rect(500,605,600,45),Mathf.CeilToInt(30-age)+" seconds",small);
-            if(Button(new Rect(580,670,440,70),"Continue  [Space]"))Resume();
-        }
-        GUI.matrix=previous;
-    }
     void Quit(){
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying=false;
@@ -282,5 +202,5 @@ public sealed class MuseumFlow116 : MonoBehaviour
         Application.Quit();
 #endif
     }
-    void OnDestroy(){if(Instance==this)Instance=null;foreach(var t in new[]{panel,hover,down,brass,background})if(t)Destroy(t);}
+    void OnDestroy(){if(Instance==this)Instance=null;}
 }

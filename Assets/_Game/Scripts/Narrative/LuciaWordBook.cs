@@ -24,9 +24,10 @@ internal sealed class LuciaWordBook
     readonly TMP_FontAsset serif,plain;
     readonly RectTransform root,search,sort,reveal,diary,button;
     readonly TMP_Text info,action,progress,selection;
-    static readonly Color Ink=new Color32(35,43,39,255), Wine=new Color32(120,44,42,255),
-        Gold=new Color32(236,192,98,255), Teal=new Color32(21,75,70,255),
-        Paper=new Color32(242,225,188,255), Shade=new Color32(197,163,104,255);
+    // Night-glass palette shared with the menus. "Paper" is the card surface, "Ink" the writing on it.
+    static readonly Color Ink=new Color32(246,238,220,255), Wine=new Color32(236,128,116,255),
+        Gold=new Color32(222,186,116,255), Teal=new Color32(132,226,205,255),
+        Paper=new Color32(17,29,44,255), Shade=new Color32(82,98,118,255);
     enum Stage { Search, Sort, Reveal, Diary }
     Stage stage;
     int count,drag=-1,hover=-1,hints;
@@ -44,18 +45,12 @@ internal sealed class LuciaWordBook
         plain=body;
         foreach(Transform child in host.transform) child.gameObject.SetActive(false);
         root=Node(host.transform,0,0,1920,1080);
-        Box(root,0,0,8000,8000,new Color32(7,19,24,255));
-        Box(root,0,10,1772,914,new Color32(91,56,39,255));
-        Box(root,0,14,1756,898,Teal);
+        Box(root,0,0,8000,8000,new Color32(7,13,23,255));
         foreach(int sign in new[]{-1,1})
         {
-            Box(root,sign*434,12,859,865,Shade);
-            Box(root,sign*434,19,851,855,Paper);
-            Box(root,sign*434,22,842,843,new Color32(236,216,175,255));
-            Box(root,sign*434,22,812,813,Shade);
-            Box(root,sign*434,22,808,809,Paper);
-            for(int i=0;i<24;i++) Box(root,sign*(9+i),20,1.1f,847,new Color(0.23f,.13f,.04f,.36f*(1-i/24f)));
-            foreach(int v in new[]{-1,1}) Diamond(root,sign*818,22+v*386,12,Wine);
+            Box(root,sign*440,15,852,872,new Color32(58,68,82,255));
+            Box(root,sign*440,15,848,868,Paper);
+            Box(root,sign*440,412,120,4,Gold);
         }
         Text(root,"P L A T F O R M    1 7      /      L U C I A   C A M I N O S",0,504,1370,48,23,Gold);
         search=Node(root,0,0,1920,1080);
@@ -67,7 +62,7 @@ internal sealed class LuciaWordBook
         for(int i=0;i<36;i++)
         {
             Vector2 p=Cell(i);
-            tiles[i]=Box(search,p.x,p.y,89,89,new Color(0,0,0,.045f));
+            tiles[i]=Box(search,p.x,p.y,89,89,new Color(1,1,1,.06f));
             glyphs[i]=Text(search,Grid[i].ToString(),p.x,p.y,88,86,48,Ink,false);
         }
         progress=Text(search,"",435,350,720,72,39,Ink,true);
@@ -122,9 +117,9 @@ internal sealed class LuciaWordBook
         Text(diary,"Stay.",435,50,675,148,92,Wine,true);
         Text(diary,"And I would have.",435,-89,689,86,39,Ink);
         Text(diary,"Lucia Caminos",435,-268,690,90,43,Teal,true);
-        info=Text(root,"",-249,-490,1340,82,28,Paper);
+        info=Text(root,"",-249,-490,1340,82,28,Ink);
         button=Box(root,674,-490,402,67,Gold).rectTransform;
-        action=Text(button,"",0,0,387,62,25,Ink);
+        action=Text(button,"",0,0,387,62,25,Paper);
         leaf=Box(root,0,20,850,854,Paper).rectTransform;
         leaf.pivot=new Vector2(0,.5f);
         leaf.anchoredPosition=new Vector2(0,20);
@@ -169,6 +164,7 @@ internal sealed class LuciaWordBook
     {
         MuseumFlow116.Sound("Shimmer",.42f);
     }
+    public RectTransform Button => button;
     public void Dispose() { }
     public void Open()
     {
@@ -238,8 +234,8 @@ internal sealed class LuciaWordBook
         action.text=count==4?"[E]   Turn page":"[H]   Hint";
         for(int i=0;i<36;i++)
         {
-            tiles[i].color=inked[i]?Gold:new Color(0,0,0,.045f);
-            glyphs[i].color=Ink;
+            tiles[i].color=inked[i]?Gold:new Color(1,1,1,.06f);
+            glyphs[i].color=inked[i]?Paper:Ink;
         }
         if(assist>=0 && !found[assist])
         {

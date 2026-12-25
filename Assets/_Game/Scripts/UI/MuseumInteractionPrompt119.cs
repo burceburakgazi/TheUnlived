@@ -128,13 +128,12 @@ public sealed class MuseumInteractionPrompt119 : MonoBehaviour
         // Do not add a GraphicRaycaster, Collider or Rigidbody.
         var plate=Rect(r,"Prompt",width,height);
         if (!world) plate.anchoredPosition=new Vector2(0,-144);
-        Block(plate,"Background",width,height,Night);
-        Block(plate,"Gold edge",width-2,2,Brass,0,-height*.5f+1);
-        Block(plate,"Left edge",3,height-2,Brass,-width*.5f+1.5f,0);
+        MuseumTheme.Card(Block(plate,"Background",width,height,Night),MuseumTheme.Glass,MuseumTheme.Line);
 
         var cap=Rect(plate,"Key cap",58,56,-width*.5f+43,0);
         var fill=Block(cap,"Brass key",58,56,Brass);
-        Block(cap,"Key recess",54,52,new Color32(28,48,48,255));
+        MuseumTheme.Rounded(fill);
+        MuseumTheme.Rounded(Block(cap,"Key recess",52,50,new Color32(20,34,48,255)));
         var label=Text(cap,"Key",50,50,font,32,Ivory,TextAlignmentOptions.Center);
         var action=Text(plate,"Action",width-102,height-14,font,28,Ivory,TextAlignmentOptions.Left);
         action.rectTransform.anchoredPosition=new Vector2(35,0);

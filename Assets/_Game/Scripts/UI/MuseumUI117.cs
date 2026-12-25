@@ -127,15 +127,16 @@ public sealed class MuseumUI117 : MonoBehaviour
         {
             h.anchorMin=new Vector2(.022f,.785f); h.anchorMax=new Vector2(.345f,.965f);
             h.offsetMin=h.offsetMax=Vector2.zero;
-            Tint(j.hud, new Color32(9,21,26,240));
+            if(j.hud.TryGetComponent<Image>(out var card)) MuseumTheme.Card(card,MuseumTheme.Glass,MuseumTheme.Line);
             var spine=h.Find("Spine");
-            if(spine) Tint(spine.gameObject,Gold);
+            if(spine) spine.gameObject.SetActive(false);
             Place(j.world,.055f,.74f,.96f,.96f,26,23);
             Place(j.goal,.055f,.30f,.96f,.72f,29,24);
             Place(j.progress,.055f,.105f,.96f,.29f,23,19);
             AddAnchored(h,"Divider",.055f,.30f,.95f,.305f,new Color32(184,151,95,150));
             for(int i=0;i<14;i++)
                 marks.Add(AddAnchored(h,"Trace "+(i+1),.055f+i*.040f,.054f,.088f+i*.040f,.083f,new Color32(61,78,80,255)));
+            foreach(var mark in marks) MuseumTheme.Rounded(mark);
             for(int i=0;i<3;i++)
                 memoryMarks.Add(AddAnchored(h,"Memory "+(i+1),.765f+i*.065f,.05f,.815f+i*.065f,.088f,new Color32(61,78,80,255)));
         }

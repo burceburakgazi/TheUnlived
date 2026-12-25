@@ -16,6 +16,7 @@ public sealed class LuciaLastWord : MonoBehaviour
     public TMP_Text word, message, actions, heading;
     public RectTransform pointer;
     public bool Active { get; private set; }
+    public RectTransform ActionButton => book?.Button;
     public bool Solved { get; private set; }
     public bool Placed { get; private set; }
     private Transform home;
