@@ -290,6 +290,8 @@ public sealed partial class MuseumFlow116
         else if (mode == Mode.Pause) DrawPause(slide);
         else if (mode == Mode.Settings) DrawSettings(slide);
         else if (mode == Mode.Offer) DrawOffer(slide);
+        else if (mode == Mode.Lost) DrawEnd(slide, "Memory lost", "Some choices refuse to be remembered.", "Try again");
+        else if (mode == Mode.Won) DrawEnd(slide, "The End", "You chose how her story closes.", "Play again");
         else DrawIntro(slide);
 
         GUI.matrix = previous;
@@ -317,6 +319,16 @@ public sealed partial class MuseumFlow116
         if (Button(new Rect(600, r.y + 340, 400, 68), "Restart from beginning", true)) Restart();
         if (Button(new Rect(600, r.y + 430, 400, 68), "Exit", true)) Quit();
         Write(new Rect(r.x, r.y + 526, r.width, 30), "Esc to return", 18, Muted);
+    }
+
+    void DrawEnd(float slide, string title, string line, string again)
+    {
+        var r = new Rect(550, 180 + slide, 500, 530);
+        Panel(r, title);
+        Write(new Rect(r.x + 40, r.y + 140, r.width - 80, 70), line, 22, Muted);
+        if (Button(new Rect(600, r.y + 236, 400, 68), again + "   [Enter]", true, true)) Restart();
+        if (Button(new Rect(600, r.y + 326, 400, 68), "Main menu   [Esc]", true)) MainMenu();
+        if (Button(new Rect(600, r.y + 416, 400, 68), "Exit", true)) Quit();
     }
 
     void DrawSettings(float slide)

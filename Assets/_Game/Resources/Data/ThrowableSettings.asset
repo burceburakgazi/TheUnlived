@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 452d1e6479345c6596f51df986dfd7e4, type: 3}
+  m_Name: ThrowableSettings
+  m_EditorClassIdentifier: 
+  throwSpeed: 9
+  lift: 1.5
+  minImpactSpeed: 2
+  noiseRadius: 12
+  spawnPoints:
+  - {x: 1.6, y: 0.4, z: 6.5}
+  - {x: -2.2, y: 0.4, z: 14}
+  - {x: 1.8, y: 0.4, z: 23}
+  - {x: -1.5, y: 0.4, z: 30}
+  - {x: 2.5, y: 0.4, z: 39}

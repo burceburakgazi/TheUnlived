@@ -9,7 +9,7 @@ using TMPro;
 public sealed partial class MuseumFlow116 : MonoBehaviour
 {
     public static MuseumFlow116 Instance {get;private set;}
-    enum Mode { Game, Title, Intro, Pause, Offer, Settings, Story }
+    enum Mode { Game, Title, Intro, Pause, Offer, Settings, Story, Lost, Won }
     Mode settingsReturn;
     Mode mode;
     LuciaJournal journal;
@@ -77,6 +77,7 @@ public sealed partial class MuseumFlow116 : MonoBehaviour
         gameObject.AddComponent<MuseumPopups>();
         gameObject.AddComponent<MuseumDecor>().Install(journal.desk.manager);
         gameObject.AddComponent<MuseumEasterEggs>().Install(journal);
+        gameObject.AddComponent<GameplaySystems>().Install(journal);
         if(!journal.GetComponent<LuciaOrbLabels>())journal.gameObject.AddComponent<LuciaOrbLabels>();
         controls=journal.controls.Where(c=>c).Distinct().ToArray();
         if(restart){restart=false;mode=Mode.Game;return;}
@@ -132,6 +133,20 @@ public sealed partial class MuseumFlow116 : MonoBehaviour
         else SceneManager.LoadScene("Museum");
 #endif
     }
+    // Lose and win screens. Both offer a new run or the main menu.
+    public static bool Lose() => Finish(Mode.Lost);
+    public static bool Win() => Finish(Mode.Won);
+    static bool Finish(Mode end)
+    {
+        if(!Instance)return false;
+        if(Instance.mode!=end)Instance.Enter(end);
+        return true;
+    }
+    static void MainMenu()
+    {
+        Restart();
+        restart=false;
+    }
     public static bool ReadOffer(string detail,System.Action complete)
     {
         if(!Instance || Instance.mode!=Mode.Game)return false;
@@ -185,6 +200,13 @@ public sealed partial class MuseumFlow116 : MonoBehaviour
             return;
         }
         if(Time.unscaledTime-started<.2f)return;
+        if(mode==Mode.Lost || mode==Mode.Won)
+        {
+            if(Time.unscaledTime-started<1f)return;
+            if(k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame){Sound("Press");Restart();}
+            else if(k.escapeKey.wasPressedThisFrame){Sound("Press");MainMenu();}
+            return;
+        }
         if(mode==Mode.Pause && k.escapeKey.wasPressedThisFrame){Sound("Press");Resume();}
         if(mode==Mode.Settings && k.escapeKey.wasPressedThisFrame){Sound("Press");CloseSettings();}
         if(mode==Mode.Offer && (k.eKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame))FinishOffer();
