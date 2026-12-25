@@ -43,13 +43,11 @@ public sealed class LuciaDeskView : MonoBehaviour
         int previous=seen;
         seen |= fromWriter ? 1 : 2;
         bool unlocked=seen==3 && previous!=3;
-        author.text=unlocked ? "SECRET MEMORY   /   COFFEE FOR TWO" :
-            (fromWriter ? "JASON" : "LUCIA");
-        message.text=unlocked
-            ? "Jason: Next coffee's on me.     Lucia: You said that yesterday."
-            : (fromWriter ? "Next coffee's on me." : "You said that yesterday.");
-        until=Time.time+(unlocked?5f:3.5f);
+        // Once both cups are read, the shared Easter egg card takes over from this note.
+        if(unlocked) { until=0; note.alpha=0; MuseumEasterEggs.Found(MuseumEasterEggs.Egg.Coffee); return; }
+        author.text=fromWriter ? "JASON" : "LUCIA";
+        message.text=fromWriter ? "Next coffee's on me." : "You said that yesterday.";
+        until=Time.time+3.5f;
         note.alpha=1;
-        if(unlocked) { author.text="EASTER EGG FOUND!  /  COFFEE FOR TWO"; MuseumFlow116.Sound("Shimmer",.7f); }
     }
 }
