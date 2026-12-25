@@ -15,7 +15,7 @@ public sealed class SolidDecor : MonoBehaviour
             foreach (var part in root.GetComponentsInChildren<Transform>())
                 if (part.name.StartsWith("Column_")) Column(part);
             foreach (var view in root.GetComponentsInChildren<MeshRenderer>())
-                if (IsPost(view)) view.gameObject.AddComponent<BoxCollider>();
+                if (IsPost(view)) Box("Post solid", view.bounds.center, view.bounds.size);
         }
         Physics.SyncTransforms();
     }
@@ -33,12 +33,19 @@ public sealed class SolidDecor : MonoBehaviour
             else { var grown = all.Value; grown.Encapsulate(b); all = grown; }
         }
         if (all == null) return;
-        var box = new GameObject("Column solid").AddComponent<BoxCollider>();
-        box.transform.SetParent(transform, false);
         var size = all.Value.size;
         size.y = 4f;
-        box.transform.position = new Vector3(all.Value.center.x, all.Value.min.y + size.y * .5f, all.Value.center.z);
-        box.size = size;
+        Box("Column solid", new Vector3(all.Value.center.x, all.Value.min.y + size.y * .5f, all.Value.center.z), size);
+    }
+
+    // A box of its own object: static-batched scenery cannot size a collider added to it at run time.
+    void Box(string label, Vector3 centre, Vector3 size)
+    {
+        var go = new GameObject(label);
+        go.transform.SetParent(transform, false);
+        go.transform.position = centre;
+        // Sized before it is used, so Unity never has to guess from a mesh.
+        go.AddComponent<BoxCollider>().size = size;
     }
 
     // Tall, narrow, opaque scenery standing on the floor: pillars, borders and pilasters.
