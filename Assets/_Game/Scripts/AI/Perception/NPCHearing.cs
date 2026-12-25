@@ -125,10 +125,10 @@ public class NPCHearing : MonoBehaviour
 
         float distance = direction.magnitude;
 
-        float effectiveRange = Mathf.Min(
-            noise.Radius,
-            config.hearingRange
-        );
+        // Metal ringing on marble carries further than footsteps do.
+        float effectiveRange = noise.Type == NoiseType.ObjectImpact
+            ? noise.Radius
+            : Mathf.Min(noise.Radius, config.hearingRange);
 
         if (effectiveRange <= 0f ||
             distance > effectiveRange)

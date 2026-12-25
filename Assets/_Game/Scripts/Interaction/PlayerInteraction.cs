@@ -58,6 +58,9 @@ public class PlayerInteraction : MonoBehaviour
     private SocketActions sockets;
     private HeldItemActions carried;
 
+    // True while an orb, key, bookmark or the final memory is being carried.
+    public bool HandsFull => heldObject || (finalMemory && finalMemory.Carrying);
+
     internal OrbSocket Socket => currentSocket;
     internal Interactable Target => currentInteractable;
     internal PickupObject Held { get => heldObject; set => heldObject = value; }

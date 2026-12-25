@@ -20,11 +20,11 @@ public sealed class GameplaySystems : MonoBehaviour
             var thrower = player.gameObject.AddComponent<TokenThrower>();
             thrower.Setup(throwing);
             gameObject.AddComponent<TokenSpawner>().Spawn(throwing, surface, player);
-            var prompt = NoticeCard.Create(transform, "Throw prompt", new Vector2(.5f, 0f), new Vector2(420, 190),
-                new Vector2(330, 64), font);
+            var prompt = NoticeCard.Create(transform, "Throw prompt", new Vector2(1f, 0f), new Vector2(-220, 70),
+                new Vector2(360, 64), font);
             thrower.HeldChanged += held =>
             {
-                if (held) prompt.Show("[Left click]  Throw", float.MaxValue);
+                if (held) prompt.Show("[Left click]  Throw coin", float.MaxValue);
                 else prompt.Hide();
             };
         }

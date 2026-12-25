@@ -19,9 +19,11 @@ public sealed class TokenSpawner : MonoBehaviour
             go.transform.position = point;
             if (layer >= 0) go.layer = layer;
             var shape = go.AddComponent<BoxCollider>();
-            shape.size = new Vector3(.21f, .06f, .21f);
+            // A little larger than the coin, so it is easy to aim at on the floor.
+            shape.size = new Vector3(.3f, .12f, .3f);
+            shape.center = new Vector3(0f, .041f, 0f);
             var token = go.AddComponent<ThrowableToken>();
-            token.Setup(settings);
+            token.Setup(settings, player);
             if (player) Physics.IgnoreCollision(shape, player, true);
             Build(go.transform);
         }

@@ -13,12 +13,18 @@ public sealed class ThrowableToken : Interactable
     bool held;
     ThrowableSettings settings;
     Vector3 home;
+    Collider player;
     bool armed;
 
-    public override string InteractionPrompt => "[E] Take the brass coin";
+    TokenThrower thrower;
 
-    public void Setup(ThrowableSettings data)
+    public override string InteractionPrompt =>
+        thrower && thrower.Holding ? "You already carry a coin" : "[E] Take the brass coin";
+
+    public void Setup(ThrowableSettings data, CharacterController walker)
     {
+        player = walker;
+        thrower = walker ? walker.GetComponent<TokenThrower>() : null;
         settings = data;
         body = GetComponent<Rigidbody>();
         shape = GetComponent<BoxCollider>();
@@ -69,6 +75,8 @@ public sealed class ThrowableToken : Interactable
         transform.position = from;
         body.position = from;
         shape.enabled = true;
+        // Unity forgets an ignored pair when a collider is switched off, so set it again.
+        if (player) Physics.IgnoreCollision(shape, player, true);
         body.isKinematic = false;
         body.interpolation = RigidbodyInterpolation.Interpolate;
         body.linearVelocity = velocity;

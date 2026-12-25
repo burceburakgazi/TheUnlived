@@ -15,7 +15,7 @@ MonoBehaviour:
   throwSpeed: 9
   lift: 1.5
   minImpactSpeed: 2
-  noiseRadius: 12
+  noiseRadius: 16
   spawnPoints:
   - {x: 1.6, y: 0.4, z: 6.5}
   - {x: -2.2, y: 0.4, z: 14}
