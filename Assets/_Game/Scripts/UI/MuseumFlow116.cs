@@ -118,6 +118,12 @@ public sealed partial class MuseumFlow116 : MonoBehaviour
         var clip=Resources.Load<AudioClip>("Museum116/"+name);
         if(clip){Instance.musicSource.Stop();Instance.musicSource.clip=clip;Instance.musicSource.Play();}
     }
+    public static void Music(AudioClip clip)
+    {
+        if(!Instance || !clip)return;
+        Instance.musicSource.Stop();Instance.musicSource.clip=clip;Instance.musicSource.loop=true;
+        Instance.musicSource.Play();
+    }
     public static void Restart()
     {
         if(Instance && Instance.resetting)return;

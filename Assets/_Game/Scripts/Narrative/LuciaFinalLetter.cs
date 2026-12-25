@@ -130,6 +130,8 @@ public sealed class LuciaFinalLetter : Interactable
     public GameObject Page => page;
     public static LuciaFinalLetter Current { get; private set; }
     void Awake() => Current = this;
+    // True from the moment a final choice is made.
+    public bool Ending => ending;
     Sprite paperSprite;
     // For mouse buttons: 0 closed, 1-2 letter pages, 3 ending text, 4 credits, 5 finished.
     public int PopupPage => !Open ? 0 : ending ? (done ? 5 : curtain ? 4 : 3) : last ? 2 : 1;
@@ -227,6 +229,8 @@ public sealed class LuciaFinalLetter : Interactable
           ?"Jason closed the book. This time he left the last page as Lucia had written it.\n\nOutside, a train pulled away. He kept walking.\n\nSome lives are meant to be remembered, not lived again."
           :"The bell above the bookshop door rang. Lucia set down two cups.\n\nBehind Jason, the exit gave way to a brass plaque.\n\nEXHIBITION 02   /   JASON\nTHE MAN WHO NEVER LEFT";
         result=side;
+        // The life with Lucia gets its warm theme as soon as it is chosen.
+        if(side>0) MuseumFlow116.Music(SoundBank.WarmTheme());
         MuseumEasterEggs.Ending(side);
         creditsStarted=Time.unscaledTime;
         footer.text="THE UNLIVED";
@@ -350,7 +354,7 @@ public sealed class LuciaFinalLetter : Interactable
     }
     void StartCredits()
     {
-        MuseumFlow116.Music(result<0?"Accept":"Dream");
+        if(result<0) MuseumFlow116.Music("Accept");
         var root=new GameObject("The Unlived - Credits",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(CanvasGroup));
         var screen=root.GetComponent<Canvas>();
         screen.renderMode=RenderMode.ScreenSpaceOverlay;

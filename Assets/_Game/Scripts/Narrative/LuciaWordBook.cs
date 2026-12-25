@@ -365,7 +365,7 @@ internal sealed class LuciaWordBook
         if(confirm || hintKey)
         {
             actionPressed=now;
-            MuseumFlow116.Sound("Press",.5f);
+            SoundBank.Piano(4);
         }
         MuseumUI117.Pulse(button,actionPressed);
         if(stage==Stage.Diary) return confirm;
@@ -390,7 +390,11 @@ internal sealed class LuciaWordBook
             }
         }
         if(m==null) return false;
-        if(down) drag=stage==Stage.Search?Index(p):Row(p);
+        if(down)
+        {
+            drag=stage==Stage.Search?Index(p):Row(p);
+            if(drag>=0 && stage!=Stage.Search) SoundBank.Piano(drag*2);
+        }
         if(drag<0) return false;
         bool up=m.leftButton.wasReleasedThisFrame || !m.leftButton.isPressed;
         if(stage==Stage.Search)
@@ -406,7 +410,12 @@ internal sealed class LuciaWordBook
                     cell=drag+6*Mathf.Clamp(dy,-3,3);
             }
             if(cell<0 && Stride()!=0) cell=hover;
-            if(cell!=hover || down) { hover=cell; Paint(); }
+            if(cell!=hover || down)
+            {
+                hover=cell; Paint();
+                // One key per letter the finger passes; higher towards the bottom right.
+                if(cell>=0) SoundBank.Piano(cell%6+cell/6);
+            }
             if(up) Accept();
         }
         else
@@ -417,7 +426,7 @@ internal sealed class LuciaWordBook
                 if(row>=0 && row!=drag)
                 {
                     int temp=order[row];order[row]=order[drag];order[drag]=temp;
-                    MuseumFlow116.Sound("Press",.45f);
+                    SoundBank.Piano(row*2+1);
                 }
                 drag=-1;
                 Layout();

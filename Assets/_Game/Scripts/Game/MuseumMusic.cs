@@ -31,7 +31,8 @@ public sealed class MuseumMusic : MonoBehaviour
     void Update()
     {
         if (!calm) return;
-        bool quiet = MuseumFlow116.Protected || Time.timeScale <= 0f || (containment && containment.InEntrance);
+        bool quiet = MuseumFlow116.Protected || Time.timeScale <= 0f || (containment && containment.InEntrance) ||
+                     (LuciaFinalLetter.Current && LuciaFinalLetter.Current.Ending);
         bool chased = curator && curator.isActiveAndEnabled && curator.IsChasing;
         float level = quiet ? 0f : MuseumFlow116.MusicLevel;
         float step = Time.unscaledDeltaTime / settings.fadeSeconds;

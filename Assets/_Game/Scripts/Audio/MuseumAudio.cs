@@ -10,7 +10,7 @@ public sealed class MuseumAudio : MonoBehaviour
     private const int Rate = 44100;
 
     // Loudness of each layer, before the menu sliders.
-    private const float PlayerStepVolume = .42f;
+    private const float PlayerStepVolume = .32f;
     private const float CuratorStepVolume = .9f;
     private const float CuratorHumVolume = .5f;
     private const float EchoStepVolume = .16f;

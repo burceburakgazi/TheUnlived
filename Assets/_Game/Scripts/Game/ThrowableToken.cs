@@ -17,6 +17,7 @@ public sealed class ThrowableToken : Interactable
     bool armed;
 
     TokenThrower thrower;
+    AudioSource ring;
 
     public override string InteractionPrompt =>
         thrower && thrower.Holding ? "You already carry a coin" : "[E] Take the brass coin";
@@ -32,12 +33,21 @@ public sealed class ThrowableToken : Interactable
         body.interpolation = RigidbodyInterpolation.Interpolate;
         body.mass = .3f;
         home = transform.position;
+        ring = gameObject.AddComponent<AudioSource>();
+        ring.playOnAwake = false;
+        ring.spatialBlend = 1f;
+        ring.rolloffMode = AudioRolloffMode.Linear;
+        ring.minDistance = 2f;
+        ring.maxDistance = 20f;
+        ring.dopplerLevel = 0f;
     }
 
     public override void Interact()
     {
         var player = Camera.main ? Camera.main.GetComponentInParent<TokenThrower>() : null;
-        if (player) player.Take(this);
+        if (!player || player.Holding) return;
+        player.Take(this);
+        SoundBank.Coin();
     }
 
     public void Hold(Transform hand)
@@ -89,7 +99,7 @@ public sealed class ThrowableToken : Interactable
         if (!armed || hit.relativeVelocity.magnitude < settings.minImpactSpeed) return;
         armed = false;
         NoiseSystem.EmitNoise(transform.position, settings.noiseRadius, gameObject, NoiseType.ObjectImpact);
-        MuseumFlow116.SoundAt("Press", transform.position, 1f);
+        ring.PlayOneShot(SoundBank.CoinLand, MuseumFlow116.Effects);
         Landed?.Invoke(transform.position);
     }
 
