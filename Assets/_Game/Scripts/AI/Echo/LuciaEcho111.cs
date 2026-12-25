@@ -23,8 +23,12 @@ public sealed class LuciaEcho111 : MonoBehaviour
     [Min(1.5f)] public float personalSpace=2.5f;
     [Min(4)] public float waitDistance=5f;
     [Min(3)] public float dangerRadius=7.5f;
-    [Min(0)] public float guideCooldown=30f;
     [Min(1)] public float pointSeconds=4f;
+    [Min(0)] public float hintCooldown=8f;
+    [Min(2)] public float warningRepeat=9f;
+    EchoTrail trail;
+    bool warnedChase;
+    float nextWarning;
     [SerializeField] Transform focus;
     EchoGesture113 gesture;
     EchoCover113 cover;
@@ -67,6 +71,7 @@ public sealed class LuciaEcho111 : MonoBehaviour
            !journal.terminal || !engine || !guard || !agent || !sight || !ears || !rig || !config || !figure || !sparks || !caption)
         {Debug.LogError("Echo: incomplete installer references.",this);enabled=false;return;}
         path=new NavMeshPath();
+        if(!TryGetComponent(out trail)) trail=gameObject.AddComponent<EchoTrail>();
         evidence=journal.GetComponentInChildren<LuciaEvidencePanel>(true);
         player=journal.interaction.transform;
         book=journal.GetComponent<LuciaLastWord>();
@@ -88,6 +93,8 @@ public sealed class LuciaEcho111 : MonoBehaviour
         Changed?.Invoke(mode);
     }
     void Say(string s,float duration=5f){line=s;lineUntil=Now+duration;}
+    // The hidden line of the "Even Echo Remembers" Easter egg.
+    public void Confide(string words){Say(words,8);previous=-999;}
     void Face(Vector3 p)
     {
         Vector3 d=Vector3.ProjectOnPlane(p-transform.position,Vector3.up);
@@ -128,47 +135,64 @@ public sealed class LuciaEcho111 : MonoBehaviour
     Transform SelectGoal(out string text)
     {
         var terminal=journal.terminal.transform;
+        if(!journal.terminal.IsActivated)
+        {
+            text="Colours remember where they belong.";
+            return terminal;
+        }
         if(Flags==7)
         {
-            text="The three memories belong together. Follow me to the Engine.";
+            text="What you gathered wants to be whole.";
             return engine.transform;
         }
         if(drawer && !journal.OfferRead && drawer.IsOpen)
         {
-            text=a?"The drawer is open in the bookshop.":"Look inside the open drawer. See the red wax?";
+            text=a?"What you opened waits in the other life.":"Something there still wants to be read.";
             return a?terminal:drawer.letter.transform;
         }
         if(drawer && !journal.OfferRead && drawer.key && drawer.key.IsHeld)
         {
-            text=!drawer.key.IsAnchored?"Anchor the key before changing lives.":a?"Take the key back to the bookshop.":"Match the engraving to the lock.";
+            text=!drawer.key.IsAnchored?"Hold on to it before you cross.":a?"It opens nothing here.":"Somewhere, something fits it.";
             return a?terminal:drawer.keySlot;
         }
         if(book && !journal.WordRestored && (book.Placed || (book.bookmark && book.bookmark.IsHeld)))
         {
-            text=a?"The unfinished pages are in the other life.":"Look at the margin of the manuscript.";
+            text=a?"The story goes on elsewhere.":"A margin can remember more than a page.";
             return a?terminal:book.slot;
         }
         if(!journal.DepartureRestored && journal.BothTickets && clock && clock.source)
         {
-            text=a?"Only the bookshop clock still works.":"Compare both tickets in [J]. Which time is missing?";
+            text=a?"Time behaves differently over there.":"Her two journeys disagree about something.";
             return a?terminal:clock.source.transform;
         }
         if(!journal.DepartureRestored && !journal.BothTickets && evidence &&
             (journal.OfferRead || evidence.HasTicketIn(true) || evidence.HasTicketIn(false)))
         {
             if(evidence.HasTicketIn(a))
-            {text="The matching ticket is on the other desk.";return terminal;}
-            text="Look beside the cup. Both tickets belong to the same train.";
+            {text="Its partner is not in this life.";return terminal;}
+            text="Small things often travel in pairs.";
             return a?used:unused;
         }
         if(!journal.OfferRead && drawer && drawer.key)
         {
-            text=a?"Look for an open book among the things she packed.":"She took the key with her in the other life.";
+            text=a?"Not everything she packed was for the journey.":"She left something with her other self.";
             return a?drawer.key.transform:terminal;
         }
-        text=a?"See the thin brass strip on the novel?":"Find the published novel in her other life.";
+        text=a?"Something thin and golden keeps a place.":"Somewhere, her words were finished.";
         return a && book && book.bookmark?book.bookmark.transform:terminal;
     }
+    // Where the Curator is, seen from the way the player is looking.
+    string Bearing()
+    {
+        var view=Camera.main?Camera.main.transform:player;
+        Vector3 to=Vector3.ProjectOnPlane(guard.transform.position-view.position,Vector3.up);
+        float angle=Vector3.SignedAngle(Vector3.ProjectOnPlane(view.forward,Vector3.up),to,Vector3.up);
+        return Mathf.Abs(angle)<45?"ahead of you":Mathf.Abs(angle)>135?"behind you":
+            angle>0?"to your right":"to your left";
+    }
+    string Warning()=>guard.IsChasing
+        ?"He has seen you - "+Bearing()+". Get out of his sight."
+        :"The Curator is "+Bearing()+". Stay quiet.";
     bool Meet()
     {
         Vector3 axis=Vector3.ProjectOnPlane(transform.position-player.position,Vector3.up).normalized;
@@ -185,11 +209,15 @@ public sealed class LuciaEcho111 : MonoBehaviour
     {
         step=Step;
         focus=SelectGoal(out string text);
-        if(!focus || !focus.gameObject.activeInHierarchy){Change(Mode.Idle);Say(text);nextAuto=Now+15;return;}
-        if(Gap>waitDistance && Meet()) Say("I will meet you first. Then follow me.");
-        else if(!BeginRoute(text))return;
-        if(manual) nextHint=Now+guideCooldown;
+        Say(text,7);
         nextAuto=Now+35;
+        if(!focus || !focus.gameObject.activeInHierarchy){Change(Mode.Idle);return;}
+        if(manual)
+        {
+            var figureLook=figure.GetComponentInChildren<Renderer>();
+            trail.Show(player.position,focus.position,agent.areaMask,figureLook?figureLook.sharedMaterial:null);
+        }
+        if(Gap<=waitDistance || !Meet()) BeginRoute(text);
         quietUntil=Now+3;
     }
     bool BeginRoute(string text)
@@ -236,7 +264,7 @@ public sealed class LuciaEcho111 : MonoBehaviour
             return;
         }
         if(Gap>waitDistance)
-        {Change(Mode.WaitForPlayer);Say("I will wait here. Come closer to continue.",4);return;}
+        {Change(Mode.WaitForPlayer);if(Now>=lineUntil)Say("I will wait here.",3);return;}
         if(Near && Vector3.Distance(transform.position,target)<1f)
         {
             Change(Mode.Point);Face(focus.position);
@@ -268,12 +296,18 @@ public sealed class LuciaEcho111 : MonoBehaviour
     void Update()
     {
         gesture?.ResetPose();
-        if(!started && !journal.terminal.IsActivated) return;
+        bool called=Keyboard.current!=null && Keyboard.current.hKey.wasPressedThisFrame;
+        if(!started && !journal.terminal.IsActivated && !called) return;
         bool free=Time.timeScale>0 && !journal.IsOpen && !journal.desk.manager.IsTransitioning &&
             journal.interaction.isActiveAndEnabled && Cursor.lockState==CursorLockMode.Locked &&
             (!journal.inspection || (!journal.inspection.IsOpen && !journal.inspection.IsAnimating)) &&
             (!clock || !clock.Active) && (!book || !book.Active);
-        if(!started && (!free || !Wake())) return;
+        if(!started)
+        {
+            if(called) retry=0;
+            if(!free || !Wake()) return;
+            if(called) requested=true;
+        }
         if(engine.IsSolved && state!=Mode.Dissolve)
         {
             Change(Mode.Dissolve);
@@ -310,15 +344,30 @@ public sealed class LuciaEcho111 : MonoBehaviour
         bool current=journal.desk.manager.CurrentReality==RealityType.A;
         if(current!=a){a=current;requested=true;}
         if(Flags!=progress){progress=Flags;requested=true;nextAuto=Now+35;}
-        bool danger=guard.isActiveAndEnabled && (Vector3.Distance(guard.transform.position,player.position)<dangerRadius ||
+        bool watching=guard.isActiveAndEnabled;
+        bool chasing=watching && guard.IsChasing;
+        bool danger=watching && (chasing || Vector3.Distance(guard.transform.position,player.position)<dangerRadius ||
             Vector3.Distance(guard.transform.position,transform.position)<dangerRadius*.7f);
         if(danger && !Alert && Now>=alarmUntil)
         {
             requested|=Guiding;
-            Change(Mode.Warn);Say("The Curator is close. Break his line of sight.",3);
+            Change(Mode.Warn);Say(Warning(),3.5f);
+            nextWarning=Now+warningRepeat;warnedChase=chasing;
             clearSince=-1;
         }
-        if(Alert && Keyboard.current!=null && Keyboard.current.hKey.wasPressedThisFrame && Now>=nextHint) requested=true;
+        // Keep warning while the danger lasts, and at once when a patrol turns into a chase.
+        else if(Alert && danger && ((chasing && !warnedChase) || Now>=nextWarning))
+        {
+            Say(Warning(),3f);
+            nextWarning=Now+warningRepeat;warnedChase=chasing;
+        }
+        if(!chasing) warnedChase=false;
+        if(Keyboard.current!=null && Keyboard.current.hKey.wasPressedThisFrame && Now>=nextHint)
+        {
+            nextHint=Now+hintCooldown;
+            if(danger || Alert){Say(Warning(),3.5f);requested=true;}
+            else {requested=false;Guide(true);return;}
+        }
         if(state==Mode.Warn){Face(guard.transform.position);if(Age>.6f) Flee();return;}
         if(state==Mode.Retreat || state==Mode.Hide)
         {
@@ -346,8 +395,6 @@ public sealed class LuciaEcho111 : MonoBehaviour
              nextAuto=Now+24;}
             return;
         }
-        if(!danger && Keyboard.current!=null && Keyboard.current.hKey.wasPressedThisFrame && Now>=nextHint)
-        {requested=false;Guide(true);return;}
         if(requested && !danger)
         {
             requested=false;
