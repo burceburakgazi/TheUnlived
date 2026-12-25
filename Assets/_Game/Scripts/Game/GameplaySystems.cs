@@ -5,6 +5,7 @@ public sealed class GameplaySystems : MonoBehaviour
 {
     public void Install(LuciaJournal journal)
     {
+        new GameObject("Solid decor").AddComponent<SolidDecor>().Build();
         var player = journal.interaction.GetComponentInParent<CharacterController>();
         var guard = FindAnyObjectByType<CuratorAI>(FindObjectsInactive.Include);
         var capture = FindAnyObjectByType<CuratorContainment>();

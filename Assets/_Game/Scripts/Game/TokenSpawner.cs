@@ -1,28 +1,71 @@
 using UnityEngine;
 
-// Builds the throwable tokens at the points listed in the settings asset.
+// Builds the throwable coins at the points listed in the settings asset.
 public sealed class TokenSpawner : MonoBehaviour
 {
+    Material brass, rim, enamel, gold;
+
     public void Spawn(ThrowableSettings settings, Material source, CharacterController player)
     {
-        var brass = MuseumProps.Tinted(source, new Color32(214, 170, 90, 255), .35f, .7f);
-        var enamel = MuseumProps.Tinted(source, new Color32(60, 190, 170, 255), .8f, .6f);
+        brass = MuseumProps.Tinted(source, new Color32(176, 126, 58, 255), .18f, .75f);
+        rim = MuseumProps.Tinted(source, new Color32(232, 190, 104, 255), .4f, .8f);
+        gold = MuseumProps.Tinted(source, new Color32(255, 222, 150, 255), .6f, .8f);
+        enamel = MuseumProps.Tinted(source, new Color32(20, 96, 92, 255), .35f, .85f);
         int layer = LayerMask.NameToLayer("Throwable");
         foreach (var point in settings.spawnPoints)
         {
-            var go = new GameObject("Brass token");
+            var go = new GameObject("Brass coin");
             go.transform.SetParent(transform, false);
             go.transform.position = point;
             if (layer >= 0) go.layer = layer;
-            var shape = go.AddComponent<SphereCollider>();
-            shape.radius = .09f;
+            var shape = go.AddComponent<BoxCollider>();
+            shape.size = new Vector3(.21f, .06f, .21f);
             var token = go.AddComponent<ThrowableToken>();
             token.Setup(settings);
             if (player) Physics.IgnoreCollision(shape, player, true);
-
-            MuseumProps.Piece(go.transform, PrimitiveType.Sphere, brass, Vector3.zero, Vector3.one * .14f);
-            MuseumProps.Piece(go.transform, PrimitiveType.Cylinder, brass, Vector3.zero, new Vector3(.18f, .012f, .18f));
-            MuseumProps.Piece(go.transform, PrimitiveType.Sphere, enamel, new Vector3(0, .065f, 0), Vector3.one * .05f);
+            Build(go.transform);
         }
+    }
+
+    // An Art Deco coin lying flat: reeded edge, raised rim, enamel field and a sunrise on each face.
+    void Build(Transform coin)
+    {
+        Disc(coin, brass, .098f, .024f, 0f);
+        for (int i = 0; i < 36; i++)
+        {
+            var turn = Quaternion.Euler(0, i * 10f, 0);
+            MuseumProps.Piece(coin, PrimitiveType.Cube, rim, turn * new Vector3(0, 0, .098f),
+                new Vector3(.008f, .022f, .006f), turn.eulerAngles);
+        }
+        foreach (float side in new[] { 1f, -1f })
+        {
+            Disc(coin, rim, .09f, .004f, side * .013f);
+            Disc(coin, enamel, .074f, .004f, side * .015f);
+            float y = side * .018f;
+            // Rays rising from a half sun, with a small diamond above.
+            for (int ray = -4; ray <= 4; ray++)
+            {
+                var turn = Quaternion.Euler(0, ray * 21f, 0);
+                float length = ray % 2 == 0 ? .046f : .032f;
+                MuseumProps.Piece(coin, PrimitiveType.Cube, gold,
+                    new Vector3(0, y, -.018f) + turn * new Vector3(0, 0, .016f + length * .5f),
+                    new Vector3(.005f, .002f, length), turn.eulerAngles);
+            }
+            Disc(coin, gold, .019f, .003f, y, -.018f);
+            MuseumProps.Piece(coin, PrimitiveType.Cube, gold, new Vector3(0, y, -.048f),
+                new Vector3(.017f, .002f, .017f), new Vector3(0, 45, 0));
+        }
+    }
+
+    // A round, 28-sided plate in the X/Z plane.
+    static void Disc(Transform parent, Material material, float radius, float depth, float y, float z = 0f)
+    {
+        var outline = new Vector2[28];
+        for (int i = 0; i < outline.Length; i++)
+        {
+            float angle = Mathf.PI * 2f * i / outline.Length;
+            outline[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+        }
+        MuseumProps.Prism(parent, material, outline, depth, new Vector3(0, y, z), new Vector3(90, 0, 0));
     }
 }

@@ -22,7 +22,7 @@ A first-person narrative puzzle game with light stealth. Jason walks through a m
 | Z | Zoom |
 | H | Ask Echo for a hint |
 | Esc | Pause |
-| Left click | Throw a brass token |
+| Left click | Throw a brass coin |
 
 ## Goal, winning and losing
 
@@ -33,7 +33,7 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 **NPC and AI**
 - *The Curator*: NavMesh agent with a finite state machine (patrol, investigate, chase and more), vision cone with line-of-sight raycast, hearing of the player's footsteps.
 - *Echo*: a guide NPC with its own state machine (arrive, wander, investigate, approach, guide, wait, warn, retreat, hide). It takes cover from the Curator, warns with the Curator's direction, and on H gives a faint hint and lights the path.
-- Brass tokens can be thrown to make a noise somewhere else; both NPCs hear it.
+- Brass coins can be thrown to make a noise somewhere else; both NPCs hear it.
 - Animator locomotion follows agent velocity. Behaviour values are in `NPCConfig` ScriptableObjects and the Inspector.
 
 **Player control and camera**: CharacterController with the Input System, sprint and jump; Cinemachine camera with near-plane collision handling.
@@ -42,7 +42,7 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 
 **Level and environment**: one museum with distinct areas, two realities that change the exhibits, baked NavMesh, four named areas with trigger volumes whose light follows the player.
 
-**Physics and interaction**: raycast interaction, pick-ups and throwable tokens with Rigidbody and continuous collision, trigger zones, physics layers, sockets, reality terminal, drawer and key, clock and word puzzles.
+**Physics and interaction**: raycast interaction, pick-ups and throwable coins with Rigidbody and continuous collision, trigger zones, physics layers, sockets, reality terminal, drawer and key, clock and word puzzles.
 
 **UI and HUD**: objective and memory tracker, hearts, world-space interaction prompts, journal, pop-ups with mouse and keyboard support.
 
@@ -50,7 +50,7 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 
 **Audio**: title music, exploration music that turns tense during a chase, 3D footsteps and voices for the NPCs, room ambience, event sounds, volume sliders for master, effects and music.
 
-**Code architecture**: small components, settings in ScriptableObjects (`Resources/Data`), events between systems (noise, lives, landed tokens, entered areas).
+**Code architecture**: small components, settings in ScriptableObjects (`Resources/Data`), events between systems (noise, lives, landed coins, entered areas).
 
 **Extras**: eight hidden Easter eggs.
 
