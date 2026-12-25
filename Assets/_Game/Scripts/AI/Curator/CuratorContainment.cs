@@ -30,7 +30,6 @@ public class CuratorContainment : MonoBehaviour
     [SerializeField] private float captureDelay = 0.5f;
     [SerializeField] private float fadeInDuration = 0.8f;
     [SerializeField] private float messageDuration = 2.5f;
-    [SerializeField] private float fadeOutDuration = 1f;
 
     [Header("Runtime Debug")]
     [SerializeField] private bool isProcessing;
