@@ -29,6 +29,17 @@ public sealed class MuseumAudio : MonoBehaviour
         public float travelled;
     }
 
+    private static MuseumAudio instance;
+    private AudioClip hoverTick, clickTock;
+
+    // Interface feedback, also used by the menus while game time is stopped.
+    public static void Hover() { if (instance) instance.Interface(instance.hoverTick, .35f); }
+    public static void Click() { if (instance) instance.Interface(instance.clickTock, .7f); }
+    private void Interface(AudioClip clip, float volume)
+    {
+        if (voice && clip) voice.PlayOneShot(clip, volume * MuseumFlow116.Effects);
+    }
+
     private Walker curatorWalker, echoWalker;
     private CuratorAI curator;
     private LuciaEcho111 echo;
@@ -37,7 +48,7 @@ public sealed class MuseumAudio : MonoBehaviour
     private AudioSource entrance;
     private CuratorContainment containment;
     private AudioClip curatorStep, echoStep, chaseSting, echoCall, echoWarn, beam, pickup;
-    private readonly AudioClip[] playerSteps6 = new AudioClip[6];
+    private AudioClip[] stepClips;
     private float playerTravelled;
     private int lastStep;
     private bool capturing;
@@ -50,7 +61,13 @@ public sealed class MuseumAudio : MonoBehaviour
         var movement = UnityEngine.Object.FindAnyObjectByType<FirstPersonController>();
         if (movement) player = movement.GetComponent<CharacterController>();
 
-        for (int i = 0; i < playerSteps6.Length; i++) playerSteps6[i] = ShoeStep("Player step " + i, 10 + i);
+        // Recorded steps dropped into Resources/Footsteps replace the generated ones.
+        stepClips = Resources.LoadAll<AudioClip>("Footsteps");
+        if (stepClips.Length == 0)
+        {
+            stepClips = new AudioClip[6];
+            for (int i = 0; i < stepClips.Length; i++) stepClips[i] = ShoeStep("Player step " + i, 10 + i);
+        }
         curatorStep = Footstep("Curator step", .32f, .05f, 62f, 2);
         echoStep = ShoeStep("Echo step", 40);
         // Rising notes call the player over; falling notes warn.
@@ -58,6 +75,12 @@ public sealed class MuseumAudio : MonoBehaviour
         echoWarn = Bell("Echo warning", 622.25f, 415.3f);
         beam = Beam();
         pickup = Pickup();
+        instance = this;
+        hoverTick = Clip("Hover", .06f, (t, i) =>
+            Mathf.Sin(2f * Mathf.PI * 1250f * t) * Mathf.Min(1f, t * 900f) * Mathf.Exp(-t * 90f) * .5f);
+        clickTock = Clip("Click", .18f, (t, i) =>
+            (Mathf.Sin(2f * Mathf.PI * 520f * t) + .6f * Mathf.Sin(2f * Mathf.PI * 1040f * t)) *
+            Mathf.Min(1f, t * 900f) * Mathf.Exp(-t * 32f) * .45f);
         chaseSting = Sting();
         entrance = Source("Curator entrance", transform, 0f, 1f, 2f);
         entrance.clip = Entrance();
@@ -232,10 +255,11 @@ public sealed class MuseumAudio : MonoBehaviour
         if (playerTravelled < stride) return;
         playerTravelled = 0f;
         // Never the same recording twice in a row; running lands harder.
-        lastStep = (lastStep + UnityEngine.Random.Range(1, playerSteps6.Length)) % playerSteps6.Length;
+        if (stepClips.Length > 1)
+            lastStep = (lastStep + UnityEngine.Random.Range(1, stepClips.Length)) % stepClips.Length;
         playerSteps.pitch = UnityEngine.Random.Range(.95f, 1.05f);
         float weight = speed > 5f ? 1.25f : 1f;
-        playerSteps.PlayOneShot(playerSteps6[lastStep], PlayerStepVolume * weight * effects);
+        playerSteps.PlayOneShot(stepClips[lastStep], PlayerStepVolume * weight * effects);
     }
 
     private static AudioClip Clip(string name, float seconds, Func<float, int, float> sample)
@@ -267,8 +291,8 @@ public sealed class MuseumAudio : MonoBehaviour
                      Mathf.Sin(2f * Mathf.PI * thud * t) * .45f * Mathf.Exp(-t / .022f));
             }
         }
-        Hit(0f, Vary(.75f, .9f), Vary(.007f, .012f), Vary(.45f, .65f), Vary(85f, 125f));
-        Hit(Vary(.055f, .085f), Vary(.22f, .38f), Vary(.014f, .024f), Vary(.22f, .36f), Vary(140f, 190f));
+        Hit(0f, Vary(.75f, .9f), Vary(.008f, .014f), Vary(.18f, .28f), Vary(65f, 90f));
+        Hit(Vary(.055f, .085f), Vary(.22f, .38f), Vary(.016f, .026f), Vary(.1f, .18f), Vary(80f, 110f));
 
         var wet = (float[])dry.Clone();
         void Echo(float delay, float gain)
@@ -276,9 +300,8 @@ public sealed class MuseumAudio : MonoBehaviour
             int shift = Mathf.RoundToInt(delay * Rate);
             for (int i = shift; i < wet.Length; i++) wet[i] += dry[i - shift] * gain;
         }
-        Echo(.019f, .18f);
-        Echo(.037f, .12f);
-        Echo(.071f, .07f);
+        Echo(.023f, .08f);
+        Echo(.053f, .04f);
         return Clip(name, .32f, (t, i) => Mathf.Clamp(wet[i], -1f, 1f));
     }
 
@@ -314,27 +337,54 @@ public sealed class MuseumAudio : MonoBehaviour
         });
     }
 
-    // Heartbeat under a swelling minor-second cluster, ending on a low hit.
+    // Villain reveal: sub drone, three brass blows on a tritone, a dark choir,
+    // screeching strings that climb, then one final impact as the shot closes in.
     private static AudioClip Entrance()
     {
-        const float seconds = 5f;
+        const float seconds = 5.6f;
+        var random = new System.Random(13);
+        float noise = 0f;
+
+        float Saw(float hertz, float t)
+        {
+            float sum = 0f;
+            for (int h = 1; h <= 7; h++) sum += Mathf.Sin(2f * Mathf.PI * hertz * h * t) / h;
+            return sum * .6f;
+        }
+        float Blow(float t, float hertz)
+        {
+            if (t < 0f) return 0f;
+            float envelope = Mathf.Min(1f, t * 25f) * Mathf.Exp(-t * 2.4f);
+            return (Saw(hertz, t) + Saw(hertz * 1.006f, t) + Saw(hertz * .5f, t)) * envelope * .33f;
+        }
+        float Drum(float t)
+        {
+            if (t < 0f) return 0f;
+            float pitch = 46f * t + 3f * (1f - Mathf.Exp(-t * 18f));
+            return Mathf.Sin(2f * Mathf.PI * pitch) * Mathf.Exp(-t * 4f);
+        }
+
         return Clip("Curator entrance", seconds, (t, i) =>
         {
-            float beatAge = t % .8f;
-            float second = beatAge - .22f;
-            float heart = Mathf.Sin(2f * Mathf.PI * 55f * beatAge) * Mathf.Exp(-beatAge * 16f) +
-                (second > 0f ? Mathf.Sin(2f * Mathf.PI * 50f * second) * Mathf.Exp(-second * 18f) * .7f : 0f);
-            float Strings(float hertz)
-            {
-                float phase = 2f * Mathf.PI * hertz * t;
-                return Mathf.Sin(phase) + Mathf.Sin(phase * 2f) * .4f + Mathf.Sin(phase * 3f) * .2f;
-            }
-            float swell = Mathf.Clamp01(t / 4f);
-            float tremble = .75f + .25f * Mathf.Sin(2f * Mathf.PI * 7f * t);
-            float cluster = (Strings(146.83f) + Strings(155.56f) + Strings(220f)) * swell * swell * tremble * .09f;
-            float late = t - 3.9f;
-            float hit = late > 0f ? Mathf.Sin(2f * Mathf.PI * 41f * late) * Mathf.Exp(-late * 3f) : 0f;
-            return Mathf.Clamp((heart * .5f + cluster + hit * .55f) * Mathf.Clamp01((seconds - t) * 3f), -1f, 1f);
+            noise += ((float)random.NextDouble() * 2f - 1f - noise) * .04f;
+            float swell = Mathf.Clamp01(t / 3.6f);
+            float drone = (Saw(36.71f, t) + Saw(37.2f, t)) * .22f;
+            // D, E flat, A flat: the clashing intervals make it sound hostile.
+            float vibrato = .0025f * Mathf.Sin(2f * Mathf.PI * 5.5f * t);
+            float choir = (Mathf.Sin(2f * Mathf.PI * 146.83f * (t + vibrato)) +
+                           Mathf.Sin(2f * Mathf.PI * 155.56f * (t - vibrato)) +
+                           Mathf.Sin(2f * Mathf.PI * 207.65f * (t + vibrato))) * swell * .09f;
+            float climb = 587f * t + 22f * t * t;
+            float screech = (Mathf.Sin(2f * Mathf.PI * climb) + Mathf.Sin(2f * Mathf.PI * climb * 1.414f)) *
+                Mathf.Pow(Mathf.Clamp01((t - 1.6f) / 2f), 2f) * (t < 3.6f ? 1f : 0f) *
+                (.6f + .4f * Mathf.Sin(2f * Mathf.PI * 13f * t)) * .09f;
+            float riser = noise * Mathf.Pow(Mathf.Clamp01((t - 2.4f) / 1.2f), 3f) * (t < 3.6f ? 1.6f : 0f);
+            float blows = Blow(t, 73.42f) + Blow(t - 1.2f, 69.3f) + Blow(t - 2.4f, 51.91f) +
+                Blow(t - 3.6f, 36.71f) * 1.8f;
+            float drums = Drum(t) + Drum(t - 1.2f) + Drum(t - 2.4f) + Drum(t - 3.6f) * 1.5f;
+            float mix = drone + choir + screech + riser + blows * .6f + drums * .55f;
+            // Soft clipping adds grit and keeps the peaks under control.
+            return (float)System.Math.Tanh(mix * 1.15f) * .9f * Mathf.Clamp01((seconds - t) * 1.5f);
         });
     }
 
