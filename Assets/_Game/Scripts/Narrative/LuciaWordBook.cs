@@ -336,11 +336,14 @@ internal sealed class LuciaWordBook
             frames[i].gameObject.SetActive(u>=0);
             extracts[i].gameObject.SetActive(u>=0);
             if(u<0) continue;
-            if(played==i) { Chime(i); played++; }
+            // S, T, A, Y: one rising piano note as each letter appears.
+            if(played==i) { SoundBank.Piano(3+2*i); played++; }
             var at=Aperture(i);
             frames[i].anchoredPosition=at+Vector2.up*40*(1-Mathf.SmoothStep(0,1,u*4));
             extracts[i].rectTransform.anchoredPosition=Vector2.Lerp(at,new Vector2(242+128*i,-117),Mathf.SmoothStep(0,1,(u-.32f)/.78f));
         }
+        // Once the whole word has formed, the discovery sound plays.
+        if(played==4 && t>2.85f) { Chime(0); played++; }
         if(t>3) action.text="[E]   Read diary";
     }
     public bool Tick()
