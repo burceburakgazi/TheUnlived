@@ -31,7 +31,6 @@ public sealed class MuseumPopups : MonoBehaviour
     private bool lookDisabled, releaseKey, open;
     private Vector2 pointer;       // screen pixels, y from the bottom
     private string hovered;
-    private float nextSearch;
     private GUIStyle text;
     private Texture2D arrow;
 
@@ -66,11 +65,7 @@ public sealed class MuseumPopups : MonoBehaviour
     {
         actions.Clear();
         if (MuseumFlow116.Protected) return false;
-        if (!letter && Time.unscaledTime >= nextSearch)
-        {
-            nextSearch = Time.unscaledTime + .5f;
-            letter = Object.FindAnyObjectByType<LuciaFinalLetter>();
-        }
+        if (!letter) letter = LuciaFinalLetter.Current;
         int page = letter ? letter.PopupPage : 0;
         if (page == 1) { Add("Back   [Esc]", Key.Escape, .30f, .89f); Add("Continue   [E]", Key.E, .70f, .89f); }
         else if (page == 2) { Add("Previous   [A]", Key.A, .30f, .89f); Add("Close   [E]", Key.E, .70f, .89f); }

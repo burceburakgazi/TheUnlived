@@ -128,6 +128,8 @@ public sealed class LuciaFinalLetter : Interactable
     Transform[] stands=new Transform[2];
     public bool Carrying => carrying;
     public GameObject Page => page;
+    public static LuciaFinalLetter Current { get; private set; }
+    void Awake() => Current = this;
     Sprite paperSprite;
     // For mouse buttons: 0 closed, 1-2 letter pages, 3 ending text, 4 credits, 5 finished.
     public int PopupPage => !Open ? 0 : ending ? (done ? 5 : curtain ? 4 : 3) : last ? 2 : 1;
@@ -435,14 +437,8 @@ public sealed class LuciaFinalLetter : Interactable
                 done=true;
             }
         }
-        if(done && k!=null && k.escapeKey.wasPressedThisFrame)
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying=false;
-#else
-            Application.Quit();
-#endif
-        }
+        // After the last credit card, hand over to the win screen.
+        if(done && age>=18f) MuseumFlow116.Win();
     }
 
     void Restore()

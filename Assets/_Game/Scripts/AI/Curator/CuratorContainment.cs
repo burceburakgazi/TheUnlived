@@ -57,6 +57,8 @@ public class CuratorContainment : MonoBehaviour
     [SerializeField,Min(1)] private float pursuitSpeed=4.85f;
     private bool sheltered;
     private int lives;
+    // Raised whenever the number of remaining lives changes, so the HUD does not have to poll.
+    public event System.Action<int> LivesChanged;
     private float grace, retry, firstDelay=-1;
     private bool arrived, finished, parked, intro, locked;
     private Vector3 engineCenter;
@@ -92,7 +94,8 @@ public class CuratorContainment : MonoBehaviour
         if(slots.Length==3) engineCenter=(slots[0].SnapPoint.position+slots[1].SnapPoint.position+slots[2].SnapPoint.position)/3f;
         Hide();
         badge=Banner(.888f,.962f,.762f,.978f,27);
-        BuildHearts();
+        gameObject.AddComponent<CuratorHeartsHud>().Build(this,(RectTransform)badge.transform.parent,badge,startingLives);
+        LivesChanged?.Invoke(lives);
         caption=Banner(.10f,.22f,.19f,.81f,36);
         Show(caption,false);
         Show(badge,false);
@@ -208,13 +211,13 @@ public class CuratorContainment : MonoBehaviour
         curator.ProtectedTarget=safe || grace>0;
         Show(badge,true);
         string state=grace>0 ? "PROTECTED  "+Mathf.CeilToInt(grace)+"s" : safe ? "SAFE ZONE" : curator.IsChasing ? "CHASE" : "ON PATROL";
-        RefreshHearts(); badge.text=state;
+        badge.text=state;
         badge.color=grace>0 || safe ? MuseumTheme.Mint : curator.IsChasing ? MuseumTheme.Coral : MuseumTheme.Gold;
         if(!curator.gameObject.activeInHierarchy)
         {
             retry-=Time.deltaTime;
             if(retry>0) return;
-            if(!Spawn()) { retry=2; RefreshHearts(); badge.text="PROTECTED"; return; }
+            if(!Spawn()) { retry=2; badge.text="PROTECTED"; return; }
         }
 
         if(parked)
@@ -438,6 +441,7 @@ public class CuratorContainment : MonoBehaviour
             if(finished || engine.IsSolved) { Hide(); return; }
             if(!arrived || intro || grace>0 || Safe() || MuseumFlow116.Protected || Time.timeScale<=0 || journal.IsOpen || !journal.interaction.isActiveAndEnabled || journal.desk.manager.IsTransitioning || (journal.inspection && (journal.inspection.IsOpen || journal.inspection.IsAnimating))) { Park(); return; }
             lives--;
+            LivesChanged?.Invoke(lives);
             Show(badge,false);
             if(lives>0) { StartCoroutine(Escape()); return; }
         }
@@ -471,81 +475,9 @@ public class CuratorContainment : MonoBehaviour
 
         yield return new WaitForSecondsRealtime(messageDuration);
 
-        MuseumFlow116.Restart();
+        if (!MuseumFlow116.Lose()) MuseumFlow116.Restart();
     }
 
-    UnityEngine.UI.Image[] hearts;
-    Sprite heartFull,heartEmpty;
-    // Glossy red heart, or a dim hollow one for a lost life. Rendered large and sampled down.
-    Sprite MakeHeart(bool full)
-    {
-        const int n=256;
-        var t=new Texture2D(n,n,TextureFormat.RGBA32,true){filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp};
-        var colors=new Color[n*n];
-        float Curve(float u,float v)
-        {
-            float q=u*u+v*v-1;
-            return q*q*q-u*u*v*v*v;
-        }
-        for(int y=0;y<n;y++)for(int x=0;x<n;x++)
-        {
-            float u=(x+.5f-n*.5f)/(n*.39f),v=(y+.5f-n*.48f)/(n*.37f);
-            // Dividing by the slope gives an even, one-pixel soft edge all the way round.
-            float f=Curve(u,v), e=.002f;
-            float slope=new Vector2(Curve(u+e,v)-f,Curve(u,v+e)-f).magnitude/e;
-            float inside=-f/Mathf.Max(.05f,slope)*n*.38f;
-            float alpha=Mathf.Clamp01(inside+.5f);
-            Color c;
-            if(full)
-            {
-                c=Color.Lerp(new Color32(176,34,66,255),new Color32(255,112,128,255),Mathf.Clamp01(v*.5f+.55f));
-                float shine=Mathf.Clamp01(1-new Vector2((u+.48f)*2.6f,(v-.52f)*3.4f).magnitude);
-                c=Color.Lerp(c,Color.white,shine*.75f);
-                c=Color.Lerp(new Color32(255,214,196,255),c,Mathf.Clamp01((inside-5)/3));
-            }
-            else
-            {
-                c=Color.Lerp(new Color(.55f,.42f,.48f),new Color(.11f,.09f,.14f),Mathf.Clamp01((inside-9)/3));
-            }
-            c.a=alpha;
-            colors[y*n+x]=c;
-        }
-        t.SetPixels(colors);t.Apply(true);
-        return Sprite.Create(t,new Rect(0,0,n,n),Vector2.one*.5f);
-    }
-    void BuildHearts()
-    {
-        heartFull=MakeHeart(true);heartEmpty=MakeHeart(false);
-        hearts=new UnityEngine.UI.Image[startingLives];
-        for(int i=0;i<hearts.Length;i++)
-        {
-            var go=new GameObject("Heart "+(i+1),typeof(RectTransform),typeof(UnityEngine.UI.Image));
-            var r=(RectTransform)go.transform;
-            r.SetParent(badge.transform.parent,false);
-            r.anchorMin=r.anchorMax=new Vector2(.04f,.5f);
-            r.pivot=new Vector2(0,.5f);
-            r.anchoredPosition=new Vector2(48*i-6,0);
-            r.sizeDelta=new Vector2(46,46);
-            hearts[i]=go.GetComponent<UnityEngine.UI.Image>();hearts[i].raycastTarget=false;
-        }
-        badge.rectTransform.offsetMin=new Vector2(48*hearts.Length+18,3);
-        RefreshHearts();
-    }
-    void RefreshHearts()
-    {
-        if(hearts==null)return;
-        for(int i=0;i<hearts.Length;i++)
-        {
-            hearts[i].sprite=i<lives?heartFull:heartEmpty;
-            hearts[i].color=Color.white;
-        }
-    }
-
-    void OnDestroy()
-    {
-        if(heartFull){Destroy(heartFull.texture);Destroy(heartFull);}
-        if(heartEmpty){Destroy(heartEmpty.texture);Destroy(heartEmpty);}
-    }
     private void LockPlayer()
     {
         locked=true;
