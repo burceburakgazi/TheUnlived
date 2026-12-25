@@ -21,7 +21,13 @@ public sealed class MuseumEasterEggs : MonoBehaviour
 
     public static void Found(Egg egg)
     {
-        if (!instance || !instance.book || Has(egg)) return;
+        if (!instance) return;
+        if (!instance.book)
+        {
+            Debug.LogWarning("EASTER EGGS: Resources/Data/EggBook could not be loaded.");
+            return;
+        }
+        // Interacting again shows the card again, so a secret never looks broken.
         found |= 1 << (int)egg;
         int count = 0;
         for (int i = 0; i < 8; i++) count += found >> i & 1;

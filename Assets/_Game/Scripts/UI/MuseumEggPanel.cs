@@ -13,7 +13,14 @@ public sealed class MuseumEggPanel : MonoBehaviour
     TMP_Text header, title, line;
     float shownAt = -100f;
 
-    public void Show(string count, string name, string detail) => queue.Enqueue(new[] { count, name, detail });
+    public void Show(string count, string name, string detail)
+    {
+        // Pressing again while the same card is up or waiting must not stack copies.
+        if (Time.unscaledTime - shownAt < Seconds && title.text == name) return;
+        foreach (var waiting in queue)
+            if (waiting[1] == name) return;
+        queue.Enqueue(new[] { count, name, detail });
+    }
 
     public void Build(TMP_FontAsset titleFont, TMP_FontAsset bodyFont)
     {

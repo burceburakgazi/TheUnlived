@@ -417,6 +417,6 @@ public sealed partial class MuseumFlow116
             Fill(new Rect(752 + i * 36, r.y + 440, 24, 6), i == page ? Gold : new Color(1, 1, 1, .2f), 3);
         Fill(new Rect(r.x + 80, r.y + 478, r.width - 160, 3), new Color(1, 1, 1, .1f));
         Fill(new Rect(r.x + 80, r.y + 478, (r.width - 160) * Mathf.Clamp01(age / 30f), 3), Gold);
-        if (Button(new Rect(590, r.y + 510, 420, 68), "Continue   [Space]", true, true)) Resume();
+        if (Button(new Rect(590, r.y + 510, 420, 68), page < 2 ? "Next   [Space]" : "Begin   [Space]", true, true)) NextIntroPage();
     }
 }

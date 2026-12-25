@@ -75,10 +75,21 @@ public sealed class HiddenObjects : MonoBehaviour
             var at = bounds.center + front * .08f + canvas.parent.right * (width * .42f) +
                      Vector3.down * (bounds.extents.y * .92f);
             var t = EggKit.Spot(transform, "Folded note", at, Quaternion.LookRotation(-front).eulerAngles.y,
-                new Vector3(.2f, .2f, .08f), Vector3.zero, "[E] Pull out the folded paper", () => MuseumEasterEggs.Found(MuseumEasterEggs.Egg.Artist));
+                new Vector3(.2f, .2f, .08f), Vector3.zero, "[E] Pull out the folded paper", null);
             var note = Part(t, PrimitiveType.Cube, Vector3.zero, new Vector3(.11f, .14f, .008f),
                 new Color32(240, 228, 196, 255));
             note.transform.localRotation = Quaternion.Euler(0, 0, 24);
+            var spot = t.GetComponent<MuseumEggSpot>();
+            spot.use = () =>
+            {
+                // The paper slides out of the frame and opens.
+                note.transform.localPosition = new Vector3(0f, -.04f, -.07f);
+                note.transform.localRotation = Quaternion.identity;
+                note.transform.localScale = new Vector3(.19f, .14f, .006f);
+                spot.prompt = "[E] Read the note again";
+                MuseumFlow116.Sound("Press", .6f);
+                MuseumEasterEggs.Found(MuseumEasterEggs.Egg.Artist);
+            };
             return;
         }
     }

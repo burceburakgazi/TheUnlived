@@ -216,7 +216,14 @@ public sealed partial class MuseumFlow116 : MonoBehaviour
         if(mode==Mode.Pause && k.escapeKey.wasPressedThisFrame){Sound("Press");Resume();}
         if(mode==Mode.Settings && k.escapeKey.wasPressedThisFrame){Sound("Press");CloseSettings();}
         if(mode==Mode.Offer && (k.eKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame))FinishOffer();
-        if(mode==Mode.Intro && k.spaceKey.wasPressedThisFrame){Sound("Press");Resume();}
+        if(mode==Mode.Intro && k.spaceKey.wasPressedThisFrame){Sound("Press");NextIntroPage();}
+    }
+    // Each press turns one of the three guide pages; the last one starts the game.
+    void NextIntroPage()
+    {
+        int page=(int)((Time.unscaledTime-started)/10f);
+        if(page>=2){Resume();return;}
+        started=Time.unscaledTime-(page+1)*10f;
     }
     void FinishOffer()
     {
