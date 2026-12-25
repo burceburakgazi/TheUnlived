@@ -5,6 +5,8 @@ using UnityEngine;
 [RequireComponent(typeof(Collider))]
 public class PickupObject : Interactable
 {
+    public static event System.Action<PickupObject> PickedUp;
+
     private Rigidbody objectRigidbody;
     private Collider objectCollider;
 
@@ -71,6 +73,7 @@ public class PickupObject : Interactable
         transform.localRotation = Quaternion.identity;
 
         Debug.Log("Object picked up: " + gameObject.name);
+        PickedUp?.Invoke(this);
     }
 
     public void Drop()

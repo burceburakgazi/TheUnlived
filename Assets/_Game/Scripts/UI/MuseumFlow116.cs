@@ -25,6 +25,8 @@ public sealed class MuseumFlow116 : MonoBehaviour
     GUIStyle head,body,small;
     Texture2D panel,hover,down,brass,background;
     public static bool Protected => Instance && Instance.mode!=Mode.Game;
+    public static float Effects => Instance ? Instance.effectsVolume : 1f;
+    public static float MusicLevel => Instance ? Instance.musicVolume : 1f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -73,6 +75,7 @@ public sealed class MuseumFlow116 : MonoBehaviour
         gameObject.AddComponent<MuseumDetails116>();
         if(!journal){enabled=false;return;}
         gameObject.AddComponent<MuseumUI117>().Install(journal);
+        gameObject.AddComponent<MuseumAudio>();
         if(!journal.GetComponent<LuciaOrbLabels>())journal.gameObject.AddComponent<LuciaOrbLabels>();
         controls=journal.controls.Where(c=>c).Distinct().ToArray();
         if(restart){restart=false;mode=Mode.Game;return;}
@@ -249,8 +252,8 @@ public sealed class MuseumFlow116 : MonoBehaviour
         else if(mode==Mode.Settings)
         {
             masterVolume=VolumeRow(290,"Master volume",masterVolume);
-            effectsVolume=VolumeRow(385,"UI & memory cues",effectsVolume);
-            musicVolume=VolumeRow(480,"Ending music",musicVolume);
+            effectsVolume=VolumeRow(385,"Sound effects",effectsVolume);
+            musicVolume=VolumeRow(480,"Music",musicVolume);
             ApplyAudio();
             if(Button(new Rect(400,624,345,70),"Reset defaults"))
             { masterVolume=1;effectsVolume=.85f;musicVolume=.7f;ApplyAudio(); }

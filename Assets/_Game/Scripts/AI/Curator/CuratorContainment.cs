@@ -41,6 +41,7 @@ public class CuratorContainment : MonoBehaviour
     private bool cameraWasEnabled;
 
     public bool IsProcessing => isProcessing;
+    public bool InEntrance => intro;
 
     [Header("Museum difficulty")]
     [SerializeField] private bool enablePursuit = true;
