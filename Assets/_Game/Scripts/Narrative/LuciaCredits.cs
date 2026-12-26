@@ -82,8 +82,6 @@ public sealed class LuciaCredits : MonoBehaviour
 
     void Build()
     {
-        // The life with Lucia keeps the warm theme that started with the choice.
-        if (result < 0) MuseumFlow116.Music("Accept");
         var root = new GameObject("The Unlived - Credits", typeof(RectTransform), typeof(Canvas),
             typeof(CanvasScaler), typeof(CanvasGroup));
         var screen = root.GetComponent<Canvas>();

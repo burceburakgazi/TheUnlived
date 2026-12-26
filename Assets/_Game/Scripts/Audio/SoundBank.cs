@@ -13,9 +13,20 @@ public static class SoundBank
         Ring(t, 2350f, 11f) * .5f + Ring(t - .07f, 3140f, 13f) * .42f);
 
     // A heavier, lower clang that bounces twice before it settles.
-    public static AudioClip CoinLand => land ? land : land = Make("Coin landing", 1.3f, t =>
+    // A file at Resources/Music/CoinLand replaces the generated clang.
+    public static AudioClip CoinLand => land ? land : land = Own("CoinLand") ? Own("CoinLand") : Make("Coin landing", 1.3f, t =>
         Ring(t, 1180f, 6f) * .6f + Ring(t - .19f, 1240f, 7f) * .36f + Ring(t - .31f, 1310f, 9f) * .2f +
         Ring(t - .38f, 1350f, 12f) * .12f);
+
+    // Resources/Music/EndingAccept and EndingStay replace the built-in ending themes.
+    public static AudioClip Ending(int side)
+    {
+        var own = Own(side > 0 ? "EndingStay" : "EndingAccept");
+        if (own) return own;
+        return side > 0 ? WarmTheme() : Resources.Load<AudioClip>("Museum116/Accept");
+    }
+
+    static AudioClip Own(string name) => Resources.Load<AudioClip>("Music/" + name);
 
     public static void Coin() => Play(CoinTake, .55f);
 

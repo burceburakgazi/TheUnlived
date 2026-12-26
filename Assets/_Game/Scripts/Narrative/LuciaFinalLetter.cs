@@ -229,8 +229,8 @@ public sealed class LuciaFinalLetter : Interactable
         body.text=side<0
           ?"Jason closed the book. This time he left the last page as Lucia had written it.\n\nOutside, a train pulled away. He kept walking.\n\nSome lives are meant to be remembered, not lived again."
           :"The bell above the bookshop door rang. Lucia set down two cups.\n\nBehind Jason, the exit gave way to a brass plaque.\n\nEXHIBITION 02   /   JASON\nTHE MAN WHO NEVER LEFT";
-        // The life with Lucia gets its warm theme as soon as it is chosen.
-        if(side>0) MuseumFlow116.Music(SoundBank.WarmTheme());
+        // Each ending has its own theme, from the moment it is chosen until the win screen.
+        MuseumFlow116.Music(SoundBank.Ending(side));
         MuseumEasterEggs.Ending(side);
         credits=gameObject.AddComponent<LuciaCredits>();
         credits.Begin(journal,side);
