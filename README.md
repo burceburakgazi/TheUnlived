@@ -66,6 +66,6 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 | Ending theme, acceptance (`Resources/Music/EndingAccept.mp3`) | "Last Night in March" by HD-Studio, https://pixabay.com/music/traditional-jazz-last-night-in-march-201786/ | Pixabay Content License |
 | Ending theme, staying (`Resources/Music/EndingStay.mp3`) | "Love in the Air" by HD-Studio, https://pixabay.com/music/traditional-jazz-love-in-the-air-223967/ | Pixabay Content License |
 | Coin landing (`Resources/Music/CoinLand.mp3`) | "Coin Drop" by Rickmk2 (Freesound, via Pixabay), https://pixabay.com/sound-effects/film-special-effects-coin-drop-39914/ | Pixabay Content License |
-| Title cover, opening pictures and wall paintings (`Resources/Menu`, `Resources/Art`) | TODO: add source | TODO |
-| `Resources/Museum116/Portrait.png` | TODO: add source | TODO |
+| Title cover, opening pictures and wall paintings (`Resources/Menu`, `Resources/Art`) | AI-generated images | — |
+| `Resources/Museum116/Portrait.png` | AI-generated images | — |
 | Cinemachine, ProBuilder, Input System, URP, TextMesh Pro | Unity Technologies | Unity package licences |
