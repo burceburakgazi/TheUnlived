@@ -14,6 +14,7 @@ public sealed class GameplaySystems : MonoBehaviour
         var surface = sample ? sample.sharedMaterial : null;
         var font = journal.goal ? journal.goal.font : null;
 
+        new GameObject("Viewing deck").AddComponent<ViewingDeck>().Build(surface, font);
         var throwing = Resources.Load<ThrowableSettings>("Data/ThrowableSettings");
         if (player && throwing)
         {
