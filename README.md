@@ -63,6 +63,9 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 | Liberation Sans (TextMesh Pro) | Red Hat | SIL Open Font License |
 | Footstep recordings (`Resources/Footsteps`) | "Fantozzi's Footsteps", https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | CC0 |
 | Radio music (`Resources/Music/Radio.wav`, 25 s excerpt) | "80s Vice Synthwave" by Osynthw, https://pixabay.com/music/synthwave-80s-vice-synthwave-647709/ | Pixabay Content License |
+| Ending theme, acceptance (`Resources/Music/EndingAccept.mp3`) | "Last Night in March" by HD-Studio, https://pixabay.com/music/traditional-jazz-last-night-in-march-201786/ | Pixabay Content License |
+| Ending theme, staying (`Resources/Music/EndingStay.mp3`) | "Love in the Air" by HD-Studio, https://pixabay.com/music/traditional-jazz-love-in-the-air-223967/ | Pixabay Content License |
+| Coin landing (`Resources/Music/CoinLand.mp3`) | "Coin Drop" by Rickmk2 (Freesound, via Pixabay), https://pixabay.com/sound-effects/film-special-effects-coin-drop-39914/ | Pixabay Content License |
 | Title cover, opening pictures and wall paintings (`Resources/Menu`, `Resources/Art`) | TODO: add source | TODO |
 | Sounds in `Resources/Museum116` and `Portrait.png` | TODO: add source | TODO |
 | Cinemachine, ProBuilder, Input System, URP, TextMesh Pro | Unity Technologies | Unity package licences |
