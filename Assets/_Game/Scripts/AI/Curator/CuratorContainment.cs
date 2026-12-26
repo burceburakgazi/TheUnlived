@@ -65,10 +65,19 @@ public class CuratorContainment : MonoBehaviour
     private CausalityEngine engine;
     private NavMeshAgent nav;
     private Vector3 home;
-    private TMP_Text badge, caption;
-    private Transform shot;
-    private Vector3 camPos;
-    private Quaternion camRot;
+    private CuratorStatusHud hud;
+    private CuratorStatus status;
+    private int statusSeconds;
+    public event System.Action<CuratorStatus,int> StatusChanged;
+    // Raised with the line to show during the Curator's entrance, or null to hide it.
+    public event System.Action<string> CaptionChanged;
+
+    void SetStatus(CuratorStatus next,int seconds=0)
+    {
+        if(next==status && seconds==statusSeconds) return;
+        status=next; statusSeconds=seconds;
+        StatusChanged?.Invoke(next,seconds);
+    }
     private float savedScale;
     private bool Ready => journal && curator && nav && player && engine;
 
@@ -92,40 +101,11 @@ public class CuratorContainment : MonoBehaviour
         var slots=engine.GetComponentsInChildren<OrbSocket>(true);
         if(slots.Length==3) engineCenter=(slots[0].SnapPoint.position+slots[1].SnapPoint.position+slots[2].SnapPoint.position)/3f;
         Hide();
-        badge=Banner(.888f,.962f,.762f,.978f,27);
-        gameObject.AddComponent<CuratorHeartsHud>().Build(this,(RectTransform)badge.transform.parent,badge,startingLives);
+        hud=gameObject.AddComponent<CuratorStatusHud>();
+        hud.Build(this,journal,startingLives);
         LivesChanged?.Invoke(lives);
-        caption=Banner(.10f,.22f,.19f,.81f,36);
-        Show(caption,false);
-        Show(badge,false);
     }
 
-    TMP_Text Banner(float low,float high,float left,float right,int size)
-    {
-        var go=new GameObject("Curator status",typeof(RectTransform),typeof(UnityEngine.UI.Image));
-        var rect=(RectTransform)go.transform;
-        rect.SetParent(journal.hud.transform.parent,false);
-        rect.anchorMin=new Vector2(left,low); rect.anchorMax=new Vector2(right,high);
-        rect.offsetMin=rect.offsetMax=Vector2.zero;
-        var bg=go.GetComponent<UnityEngine.UI.Image>();
-        bg.raycastTarget=false;
-        MuseumTheme.Card(bg,MuseumTheme.Glass,MuseumTheme.Line);
-        var label=new GameObject("Status",typeof(RectTransform),typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-        var t=label.rectTransform;
-        t.SetParent(rect,false);
-        t.anchorMin=Vector2.zero; t.anchorMax=Vector2.one;
-        t.offsetMin=new Vector2(8,3); t.offsetMax=new Vector2(-8,-3);
-        label.font=journal.goal.font; label.color=new Color32(255,220,150,255);
-        label.alignment=TextAlignmentOptions.Center; label.raycastTarget=false;
-        label.enableAutoSizing=true; label.fontSizeMax=size; label.fontSizeMin=15;
-        return label;
-    }
-    void Show(TMP_Text label,bool visible)
-    {
-        if(!label) return;
-        label.transform.parent.gameObject.SetActive(visible);
-        label.gameObject.SetActive(visible);
-    }
     void Hide()
     {
         if(curator) curator.gameObject.SetActive(false);
@@ -171,24 +151,24 @@ public class CuratorContainment : MonoBehaviour
 
     private void Update()
     {
-        if(!Ready || !badge || finished) return;
+        if(!Ready || !hud || finished) return;
         if(engine.IsSolved || !enablePursuit)
         {
             finished=engine.IsSolved;
             if(!finished && !arrived && !curator.gameObject.activeSelf) return;
             arrived=false;
             EndShot();
-            Hide(); Show(badge,false); Show(caption,false);
+            Hide(); SetStatus(CuratorStatus.Hidden); CaptionChanged?.Invoke(null);
             Debug.Log("LUCIA: Curator dismissed.",this);
             return;
         }
-        if(intro || isProcessing) { Show(badge,false); return; }
+        if(intro || isProcessing) { SetStatus(CuratorStatus.Hidden); return; }
         bool free=Time.timeScale>0 && !MuseumFlow116.Protected && !journal.IsOpen && journal.interaction.isActiveAndEnabled &&
             !journal.desk.manager.IsTransitioning && Cursor.lockState==CursorLockMode.Locked &&
             (!journal.inspection || (!journal.inspection.IsOpen && !journal.inspection.IsAnimating));
         if(!free)
         {
-            Show(badge,false);
+            SetStatus(CuratorStatus.Hidden);
             Park();
             return;
         }
@@ -208,15 +188,13 @@ public class CuratorContainment : MonoBehaviour
         if(sheltered && !safe) grace=Mathf.Max(grace,1.4f);
         sheltered=safe;
         curator.ProtectedTarget=safe || grace>0;
-        Show(badge,true);
-        string state=grace>0 ? "PROTECTED  "+Mathf.CeilToInt(grace)+"s" : safe ? "SAFE ZONE" : curator.IsChasing ? "CHASE" : "ON PATROL";
-        badge.text=state;
-        badge.color=grace>0 || safe ? MuseumTheme.Mint : curator.IsChasing ? MuseumTheme.Coral : MuseumTheme.Gold;
+        if(grace>0) SetStatus(CuratorStatus.Protected,Mathf.CeilToInt(grace));
+        else SetStatus(safe ? CuratorStatus.Safe : curator.IsChasing ? CuratorStatus.Chase : CuratorStatus.Patrol);
         if(!curator.gameObject.activeInHierarchy)
         {
             retry-=Time.deltaTime;
             if(retry>0) return;
-            if(!Spawn()) { retry=2; badge.text="PROTECTED"; return; }
+            if(!Spawn()) { retry=2; SetStatus(CuratorStatus.Protected); return; }
         }
 
         if(parked)
@@ -241,20 +219,7 @@ public class CuratorContainment : MonoBehaviour
         parked=true;
     }
 
-    Light keyLight;
-    Camera lens;
-    float originalFov;
-    bool originalOcclusion;
-    readonly System.Collections.Generic.List<Renderer> hidden=new System.Collections.Generic.List<Renderer>();
-
-    float Clearance(Vector3 aim,Vector3 dir)
-    {
-        float clear=4.2f;
-        foreach(var h in Physics.SphereCastAll(aim,.22f,dir,clear,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-            if(!h.collider.transform.IsChildOf(curator.transform))
-                clear=Mathf.Min(clear,Mathf.Max(0,h.distance-.12f));
-        return clear;
-    }
+    CuratorEntranceShot entrance;
 
     IEnumerator Entrance()
     {
@@ -263,52 +228,12 @@ public class CuratorContainment : MonoBehaviour
         savedScale=Time.timeScale;
         Time.timeScale=0;
         journal.hud.SetActive(false);
-        lens=Camera.main;
-        if(!lens) lens=player.GetComponentInChildren<Camera>();
-        shot=lens?lens.transform:null;
-        var root=curator.transform;
-        var center=root.position+Vector3.up*1.16f;
-        var forward=Vector3.ProjectOnPlane(root.forward,Vector3.up).normalized;
-        var axis=forward;
-        float length=0;
-        Physics.SyncTransforms();
-        foreach(float angle in new float[]{0,25,-25,50,-50,75,-75,110,-110,150,-150,180})
-        {
-            Vector3 dir=Quaternion.Euler(0,angle,0)*forward;
-            float space=Mathf.Min(Clearance(center,dir),Clearance(center+Vector3.up*.43f,dir));
-            if(space>length) { length=space; axis=dir; }
-            if(length>=3.3f) break;
-        }
-        length=Mathf.Clamp(length,.75f,3.35f);
-        root.rotation=Quaternion.LookRotation(axis);
-        if(shot)
-        {
-            camPos=shot.localPosition; camRot=shot.localRotation;
-            originalFov=lens.fieldOfView;
-            originalOcclusion=lens.useOcclusionCulling;
-            lens.useOcclusionCulling=false;
-            foreach(var r in player.GetComponentsInChildren<Renderer>())
-                if(r.enabled) { hidden.Add(r); r.enabled=false; }
-        }
-        keyLight=new GameObject("Curator portrait light").AddComponent<Light>();
-        keyLight.type=LightType.Point;
-        keyLight.color=new Color(1,.76f,.48f);
-        keyLight.range=4;
-        keyLight.transform.position=center+axis*1.25f+Vector3.up*.95f+root.right*.55f;
-        caption.text="THE CURATOR\nBreak his line of sight.   [Space] Skip";
-        Show(caption,true);
-        for(float t=0;t<4.2f;t+=Time.unscaledDeltaTime)
+        entrance=new CuratorEntranceShot(curator.transform,player);
+        CaptionChanged?.Invoke("THE CURATOR\nBreak his line of sight.   [Space] Skip");
+        for(float t=0;t<CuratorEntranceShot.Seconds;t+=Time.unscaledDeltaTime)
         {
             if(!intro) yield break;
-            float u=Mathf.SmoothStep(0,1,t/4.2f);
-            keyLight.intensity=Mathf.Lerp(.4f,4.4f,Mathf.Clamp01(t*1.8f));
-            if(shot)
-            {
-                Vector3 aim=center+Vector3.up*Mathf.Lerp(-.09f,.39f,u);
-                Vector3 pos=aim+axis*(length*Mathf.Lerp(1,.61f,u));
-                shot.SetPositionAndRotation(pos,Quaternion.LookRotation(aim-pos));
-                lens.fieldOfView=Mathf.Lerp(54,36,u);
-            }
+            entrance.Step(t);
             if(t>.45f && Keyboard.current!=null && Keyboard.current.spaceKey.wasPressedThisFrame) break;
             yield return null;
         }
@@ -318,12 +243,9 @@ public class CuratorContainment : MonoBehaviour
     void EndShot()
     {
         if(!intro) return;
-        if(keyLight) Destroy(keyLight.gameObject);
-        if(lens) { lens.fieldOfView=originalFov; lens.useOcclusionCulling=originalOcclusion; }
-        foreach(var r in hidden) if(r) r.enabled=true;
-        hidden.Clear();
-        if(shot) shot.SetLocalPositionAndRotation(camPos,camRot);
-        Show(caption,false);
+        entrance?.End();
+        entrance=null;
+        CaptionChanged?.Invoke(null);
         Time.timeScale=savedScale;
         intro=false;
         UnlockPlayer();
@@ -332,7 +254,7 @@ public class CuratorContainment : MonoBehaviour
     [SerializeField,Range(1.85f,3.2f)] float shotDistance=2.35f;
     [SerializeField,Range(1.15f,1.7f)] float holdBeforeFade=1.28f;
     CuratorCaptureFX activeFx;
-    UnityEngine.UI.Image curtain;
+    ScreenDip dip;
 
     void FrameCapture()
     {
@@ -344,41 +266,17 @@ public class CuratorContainment : MonoBehaviour
         if(activeFx) activeFx.Release();
         activeFx=null;
     }
-    IEnumerator Dip(float from,float to,float duration)
-    {
-        if(!curtain)
-        {
-            var overlay=new GameObject("Capture transition",typeof(RectTransform),typeof(Canvas));
-            overlay.transform.SetParent(transform,false);
-            var cv=overlay.GetComponent<Canvas>();
-            cv.renderMode=RenderMode.ScreenSpaceOverlay;
-            cv.sortingOrder=31000;
-            curtain=new GameObject("Fade",typeof(RectTransform),typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-            var r=curtain.rectTransform;
-            r.SetParent(overlay.transform,false);
-            r.anchorMin=Vector2.zero; r.anchorMax=Vector2.one;
-            r.offsetMin=r.offsetMax=Vector2.zero;
-            curtain.raycastTarget=false;
-        }
-        curtain.gameObject.SetActive(true);
-        for(float t=0;t<duration;t+=Time.unscaledDeltaTime)
-        {
-            curtain.color=new Color(.04f,.013f,.075f,Mathf.SmoothStep(from,to,t/duration));
-            yield return null;
-        }
-        curtain.color=new Color(.04f,.013f,.075f,to);
-        if(to<=0)curtain.gameObject.SetActive(false);
-    }
     IEnumerator Escape()
     {
         isProcessing=true;
         LockPlayer();
         FrameCapture();
         yield return new WaitForSecondsRealtime(holdBeforeFade);
-        yield return Dip(0,1,.19f);
+        if(dip==null) dip=new ScreenDip(transform);
+        yield return dip.Fade(0,1,.19f);
         RestoreFrame();
         Hide();
-        yield return Dip(1,0,.19f);
+        yield return dip.Fade(1,0,.19f);
         UnlockPlayer();
         grace=graceSeconds; retry=0;
         isProcessing=false;
@@ -406,11 +304,11 @@ public class CuratorContainment : MonoBehaviour
             curator.OnPlayerContained -= HandleContainment;
         StopAllCoroutines();
         RestoreFrame();
-        if(curtain)curtain.gameObject.SetActive(false);
+        dip?.Clear();
         EndShot();
         if(locked && movementController && interactionController) UnlockPlayer();
         isProcessing=false;
-        Show(caption,false); Show(badge,false);
+        SetStatus(CuratorStatus.Hidden); CaptionChanged?.Invoke(null);
         if(containmentCanvas) { containmentCanvas.alpha=0; containmentCanvas.blocksRaycasts=false; }
     }
 
@@ -435,13 +333,13 @@ public class CuratorContainment : MonoBehaviour
             return;
         }
 
-        if(Ready && badge)
+        if(Ready && hud)
         {
             if(finished || engine.IsSolved) { Hide(); return; }
             if(!arrived || intro || grace>0 || Safe() || MuseumFlow116.Protected || Time.timeScale<=0 || journal.IsOpen || !journal.interaction.isActiveAndEnabled || journal.desk.manager.IsTransitioning || (journal.inspection && (journal.inspection.IsOpen || journal.inspection.IsAnimating))) { Park(); return; }
             lives--;
             LivesChanged?.Invoke(lives);
-            Show(badge,false);
+            SetStatus(CuratorStatus.Hidden);
             if(lives>0) { StartCoroutine(Escape()); return; }
         }
         StartCoroutine(ContainmentSequence());
@@ -513,22 +411,6 @@ public class CuratorContainment : MonoBehaviour
 
         if (cameraController != null)
             cameraController.enabled = cameraWasEnabled;
-    }
-
-    private void RespawnPlayer()
-    {
-        characterController.enabled = false;
-
-        player.SetPositionAndRotation(
-            respawnPoint.position,
-            respawnPoint.rotation
-        );
-
-        Physics.SyncTransforms();
-
-        characterController.enabled = true;
-
-        Debug.Log("CONTAINMENT: Checkpoint restored.");
     }
 
     private IEnumerator FadeCanvas(

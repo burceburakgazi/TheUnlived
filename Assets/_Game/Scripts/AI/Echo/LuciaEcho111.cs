@@ -26,12 +26,15 @@ public sealed class LuciaEcho111 : MonoBehaviour
     [Min(1)] public float pointSeconds=4f;
     [Min(0)] public float hintCooldown=8f;
     [Min(2)] public float warningRepeat=9f;
+    [Tooltip("How long the warning pose is held before Echo takes cover.")]
+    [Min(.6f)] public float warnSeconds=1.4f;
     EchoTrail trail;
     bool warnedChase;
     float nextWarning;
     [SerializeField] Transform focus;
     EchoGesture113 gesture;
     EchoCover113 cover;
+    EchoHints hints;
     Transform used,unused;
     bool foundCover;
     float clearSince=-1, checkCover, lastMove;
@@ -81,6 +84,7 @@ public sealed class LuciaEcho111 : MonoBehaviour
         cover=new EchoCover113(guard.transform,gameObject.scene.GetRootGameObjects());
         foreach(var clue in journal.GetComponentsInChildren<LuciaExhibitClue>(true))
             if(clue.ticket){if(clue.writer)used=clue.transform;else unused=clue.transform;}
+        hints=new EchoHints(journal,engine,guard,player,drawer,book,clock,evidence,used,unused);
         caption.transform.parent.gameObject.SetActive(false);
         figure.gameObject.SetActive(false);
         agent.enabled=sight.enabled=ears.enabled=false;
@@ -132,67 +136,8 @@ public sealed class LuciaEcho111 : MonoBehaviour
         if(gesture!=null && started && figure && figure.gameObject.activeInHierarchy)
             gesture.Apply(Alert,state==Mode.Point && !paused?focus:null);
     }
-    Transform SelectGoal(out string text)
-    {
-        var terminal=journal.terminal.transform;
-        if(!journal.terminal.IsActivated)
-        {
-            text="Colours remember where they belong.";
-            return terminal;
-        }
-        if(Flags==7)
-        {
-            text="What you gathered wants to be whole.";
-            return engine.transform;
-        }
-        if(drawer && !journal.OfferRead && drawer.IsOpen)
-        {
-            text=a?"What you opened waits in the other life.":"Something there still wants to be read.";
-            return a?terminal:drawer.letter.transform;
-        }
-        if(drawer && !journal.OfferRead && drawer.key && drawer.key.IsHeld)
-        {
-            text=!drawer.key.IsAnchored?"Hold on to it before you cross.":a?"It opens nothing here.":"Somewhere, something fits it.";
-            return a?terminal:drawer.keySlot;
-        }
-        if(book && !journal.WordRestored && (book.Placed || (book.bookmark && book.bookmark.IsHeld)))
-        {
-            text=a?"The story goes on elsewhere.":"A margin can remember more than a page.";
-            return a?terminal:book.slot;
-        }
-        if(!journal.DepartureRestored && journal.BothTickets && clock && clock.source)
-        {
-            text=a?"Time behaves differently over there.":"Her two journeys disagree about something.";
-            return a?terminal:clock.source.transform;
-        }
-        if(!journal.DepartureRestored && !journal.BothTickets && evidence &&
-            (journal.OfferRead || evidence.HasTicketIn(true) || evidence.HasTicketIn(false)))
-        {
-            if(evidence.HasTicketIn(a))
-            {text="Its partner is not in this life.";return terminal;}
-            text="Small things often travel in pairs.";
-            return a?used:unused;
-        }
-        if(!journal.OfferRead && drawer && drawer.key)
-        {
-            text=a?"Not everything she packed was for the journey.":"She left something with her other self.";
-            return a?drawer.key.transform:terminal;
-        }
-        text=a?"Something thin and golden keeps a place.":"Somewhere, her words were finished.";
-        return a && book && book.bookmark?book.bookmark.transform:terminal;
-    }
-    // Where the Curator is, seen from the way the player is looking.
-    string Bearing()
-    {
-        var view=Camera.main?Camera.main.transform:player;
-        Vector3 to=Vector3.ProjectOnPlane(guard.transform.position-view.position,Vector3.up);
-        float angle=Vector3.SignedAngle(Vector3.ProjectOnPlane(view.forward,Vector3.up),to,Vector3.up);
-        return Mathf.Abs(angle)<45?"ahead of you":Mathf.Abs(angle)>135?"behind you":
-            angle>0?"to your right":"to your left";
-    }
-    string Warning()=>guard.IsChasing
-        ?"He has seen you - "+Bearing()+". Get out of his sight."
-        :"The Curator is "+Bearing()+". Stay quiet.";
+    Transform SelectGoal(out string text) => hints.SelectGoal(a,out text);
+    string Warning() => hints.Warning();
     bool Meet()
     {
         Vector3 axis=Vector3.ProjectOnPlane(transform.position-player.position,Vector3.up).normalized;
@@ -368,7 +313,7 @@ public sealed class LuciaEcho111 : MonoBehaviour
             if(danger || Alert){Say(Warning(),3.5f);requested=true;}
             else {requested=false;Guide(true);return;}
         }
-        if(state==Mode.Warn){Face(guard.transform.position);if(Age>.6f) Flee();return;}
+        if(state==Mode.Warn){Face(guard.transform.position);if(Age>warnSeconds) Flee();return;}
         if(state==Mode.Retreat || state==Mode.Hide)
         {
             if(danger)clearSince=-1;

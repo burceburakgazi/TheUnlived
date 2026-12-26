@@ -40,7 +40,7 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 
 **Core loop and game state**: title screen, opening sequence, pause, settings, win, loss and restart, controlled by `MuseumFlow116`.
 
-**Level and environment**: one museum with distinct areas, two realities that change the exhibits, baked NavMesh, four named areas with trigger volumes whose light follows the player.
+**Level and environment**: one museum with distinct areas, two realities that change the exhibits, baked NavMesh, four named areas with trigger volumes whose light follows the player, and a raised viewing gallery with a ramp at each end.
 
 **Physics and interaction**: raycast interaction, pick-ups and throwable coins with Rigidbody and continuous collision, trigger zones, physics layers, sockets, reality terminal, drawer and key, clock and word puzzles.
 
@@ -62,7 +62,7 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 | Cormorant Garamond font | The Cormorant Project Authors | SIL Open Font License (`Assets/_Game/Fonts/Licenses`) |
 | Liberation Sans (TextMesh Pro) | Red Hat | SIL Open Font License |
 | Footstep recordings (`Resources/Footsteps`) | "Fantozzi's Footsteps", https://opengameart.org/content/fantozzis-footsteps-grasssand-stone | CC0 |
-| Radio music (`Resources/Music/Radio.wav`, 25 s excerpt) | "80s vice synthwave" — TODO: add author and page link | TODO |
+| Radio music (`Resources/Music/Radio.wav`, 25 s excerpt) | "80s Vice Synthwave" by Osynthw, https://pixabay.com/music/synthwave-80s-vice-synthwave-647709/ | Pixabay Content License |
 | Title cover, opening pictures and wall paintings (`Resources/Menu`, `Resources/Art`) | TODO: add source | TODO |
 | Sounds in `Resources/Museum116` and `Portrait.png` | TODO: add source | TODO |
 | Cinemachine, ProBuilder, Input System, URP, TextMesh Pro | Unity Technologies | Unity package licences |

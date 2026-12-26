@@ -114,7 +114,6 @@ public sealed class MuseumUI117 : MonoBehaviour
     LuciaJournal journal;
     readonly List<Image> marks=new List<Image>();
     readonly List<Image> memoryMarks=new List<Image>();
-    string previousProgress;
     float changed=-10;
 
     public void Install(LuciaJournal j)
@@ -157,6 +156,8 @@ public sealed class MuseumUI117 : MonoBehaviour
             if(child.name=="Rule")Tint(child.gameObject,new Color32(184,151,95,140));
         }
         if(j.countLabel) {j.countLabel.fontSizeMax=27;j.countLabel.fontSizeMin=19;}
+        journal.ProgressChanged+=Refresh;
+        Refresh();
     }
 
     static void Place(TMP_Text t,float x,float y,float right,float top,int max,int min)
@@ -184,21 +185,24 @@ public sealed class MuseumUI117 : MonoBehaviour
         return img;
     }
 
+    void Refresh()
+    {
+        changed=Time.unscaledTime;
+        Color inactive=new Color32(61,78,80,255);
+        for(int i=0;i<marks.Count;i++) marks[i].color=i<journal.Traces?Gold:inactive;
+        for(int i=0;i<memoryMarks.Count;i++) memoryMarks[i].color=i<journal.Memories?Mint:inactive;
+    }
+
+    // Only the short "something new" pulse needs frames.
     void LateUpdate()
     {
-        if(!journal || !journal.hud.activeInHierarchy)return;
-        if(journal.progress.text!=previousProgress)
-        {
-            previousProgress=journal.progress.text; changed=Time.unscaledTime;
-        }
-        int traces=0;
-        foreach(var entry in journal.entries)
-            if(entry && entry.text!="Not yet examined" && !string.IsNullOrEmpty(entry.text)) traces++;
-        int memories=(journal.OfferRead?1:0)+(journal.DepartureRestored?1:0)+(journal.WordRestored?1:0);
-        Color inactive=new Color32(61,78,80,255);
-        for(int i=0;i<marks.Count;i++) marks[i].color=i<traces?Gold:inactive;
-        for(int i=0;i<memoryMarks.Count;i++) memoryMarks[i].color=i<memories?Mint:inactive;
-        float f=Mathf.Clamp01((Time.unscaledTime-changed)/.28f);
-        journal.progress.rectTransform.localScale=Vector3.one*(1+.04f*Mathf.Sin(f*Mathf.PI));
+        float f=(Time.unscaledTime-changed)/.28f;
+        if(!journal || f>1.5f)return;
+        journal.progress.rectTransform.localScale=Vector3.one*(1+.04f*Mathf.Sin(Mathf.Clamp01(f)*Mathf.PI));
+    }
+
+    void OnDestroy()
+    {
+        if(journal) journal.ProgressChanged-=Refresh;
     }
 }

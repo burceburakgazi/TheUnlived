@@ -34,7 +34,10 @@ public sealed class MuseumActions114 : MonoBehaviour
         {
             // Contain is driven by CuratorCaptureFX and takes priority.
             if(guard.IsContained){last=0;return;}
-            if(guard.CurrentState==CuratorState.Investigate && !agent.pathPending &&
+            // Searching an area, and looking closely at an exhibit on patrol.
+            bool looking=guard.CurrentState==CuratorState.Investigate ||
+                (guard.CurrentState==CuratorState.Patrol && guard.IsWaiting);
+            if(looking && !agent.pathPending &&
                 (!agent.hasPath || agent.remainingDistance<=agent.stoppingDistance+.14f) &&
                 agent.velocity.sqrMagnitude<.09f)action=search;
         }

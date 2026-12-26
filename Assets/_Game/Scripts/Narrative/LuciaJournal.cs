@@ -48,11 +48,16 @@ public sealed class LuciaJournal : MonoBehaviour
         RefreshCount();
     }
 
+    // The HUD listens to this instead of reading the journal every frame.
+    public event System.Action ProgressChanged;
+    public int Traces => total;
+    public int Memories => (OfferRead?1:0)+(DepartureRestored?1:0)+(WordRestored?1:0);
     private void RefreshCount()
     {
         int memories=(OfferRead?1:0)+(DepartureRestored?1:0)+(WordRestored?1:0);
         progress.text="[J]   TRACES "+total+"/14     MEMORIES "+memories+"/3";
         countLabel.text="TRACES "+total+"/14    MEMORIES "+memories+"/3";
+        ProgressChanged?.Invoke();
     }
     private int total;
     public void RecordKey()

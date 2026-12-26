@@ -122,6 +122,7 @@ public sealed class LuciaFinalLetter : Interactable
     }
 
     TMP_Text heading;
+    LuciaCredits credits;
     bool carrying, ending;
     int focus, seen=-10, takenFrame;
     float held;
@@ -134,7 +135,7 @@ public sealed class LuciaFinalLetter : Interactable
     public bool Ending => ending;
     Sprite paperSprite;
     // For mouse buttons: 0 closed, 1-2 letter pages, 3 ending text, 4 credits, 5 finished.
-    public int PopupPage => !Open ? 0 : ending ? (done ? 5 : curtain ? 4 : 3) : last ? 2 : 1;
+    public int PopupPage => !Open ? 0 : ending ? (credits && credits.Done ? 5 : credits && credits.Rolling ? 4 : 3) : last ? 2 : 1;
     void InstallChoices(Material wood,Material green,Material gold,Material paper)
     {
         var pick=orb.gameObject.AddComponent<LuciaFinalTarget>();
@@ -228,11 +229,11 @@ public sealed class LuciaFinalLetter : Interactable
         body.text=side<0
           ?"Jason closed the book. This time he left the last page as Lucia had written it.\n\nOutside, a train pulled away. He kept walking.\n\nSome lives are meant to be remembered, not lived again."
           :"The bell above the bookshop door rang. Lucia set down two cups.\n\nBehind Jason, the exit gave way to a brass plaque.\n\nEXHIBITION 02   /   JASON\nTHE MAN WHO NEVER LEFT";
-        result=side;
         // The life with Lucia gets its warm theme as soon as it is chosen.
         if(side>0) MuseumFlow116.Music(SoundBank.WarmTheme());
         MuseumEasterEggs.Ending(side);
-        creditsStarted=Time.unscaledTime;
+        credits=gameObject.AddComponent<LuciaCredits>();
+        credits.Begin(journal,side);
         footer.text="THE UNLIVED";
     }
     void LateUpdate()
@@ -323,7 +324,7 @@ public sealed class LuciaFinalLetter : Interactable
             ((k!=null && k.rKey.wasPressedThisFrame) || room.InverseTransformPoint(journal.interaction.transform.position).z < -4.9f))
             ReturnOrb();
         if(!Open || frame==Time.frameCount) return;
-        if(ending) { Roll(k); return; }
+        if(ending) { credits.Tick(k); return; }
         if(k==null) return;
         bool back=k.escapeKey.wasPressedThisFrame;
         if(last && k.aKey.wasPressedThisFrame) { MuseumFlow116.Sound("Press",.45f); Display(false); return; }
@@ -339,112 +340,6 @@ public sealed class LuciaFinalLetter : Interactable
         }
         closing=true;
     }
-    float creditsStarted;
-    int result;
-    CanvasGroup curtain, card;
-    TMP_Text section, feature, note, skip;
-    int creditIndex=-1;
-    bool done;
-
-    TMP_Text CreditLine(Transform parent,string value,float low,float high,int size,Color ink,bool serif)
-    {
-        var t=Label(parent,low,high,size,serif);
-        t.text=value; t.color=ink;
-        return t;
-    }
-    void StartCredits()
-    {
-        if(result<0) MuseumFlow116.Music("Accept");
-        var root=new GameObject("The Unlived - Credits",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(CanvasGroup));
-        var screen=root.GetComponent<Canvas>();
-        screen.renderMode=RenderMode.ScreenSpaceOverlay;
-        screen.sortingOrder=32000;
-        var scaler=root.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution=new Vector2(1920,1080);
-        scaler.matchWidthOrHeight=.5f;
-        curtain=root.GetComponent<CanvasGroup>();
-        curtain.alpha=0;
-        var night=new Color32(8,13,23,255);
-        var gold=new Color32(229,193,127,255);
-        var accent=result<0?new Color32(113,212,194,255):new Color32(204,162,234,255);
-        var ivory=new Color32(248,238,211,255);
-        var sheet=Panel(root.transform,Vector2.zero,Vector2.one,night);
-        Panel(sheet,new Vector2(.045f,.073f),new Vector2(.955f,.075f),gold);
-        Panel(sheet,new Vector2(.045f,.925f),new Vector2(.955f,.927f),gold);
-        foreach(float x in new[]{.045f,.955f})
-        foreach(float y in new[]{.074f,.926f})
-        {
-            var mark=Panel(sheet,new Vector2(x,y),new Vector2(x,y),gold);
-            mark.sizeDelta=Vector2.one*12;
-            mark.localRotation=Quaternion.Euler(0,0,45);
-        }
-        CreditLine(sheet,result<0?"I    /    ACCEPTANCE":"II    /    PRESERVATION",.79f,.9f,30,accent,true);
-        var content=Panel(sheet,Vector2.zero,Vector2.one,Color.clear);
-        card=content.gameObject.AddComponent<CanvasGroup>();
-        section=CreditLine(content,"",.625f,.72f,34,gold,true);
-        feature=CreditLine(content,"",.405f,.62f,92,ivory,true);
-        note=CreditLine(content,"",.24f,.39f,36,ivory,false);
-        skip=CreditLine(sheet,"",.095f,.18f,26,gold,false);
-        Cursor.lockState=CursorLockMode.None;
-        Cursor.visible=true;
-    }
-    void Roll(Keyboard k)
-    {
-        float age=Time.unscaledTime-creditsStarted;
-        if(!curtain)
-        {
-            if(age<12f && !(age>.4f && k!=null && k.eKey.wasPressedThisFrame)) return;
-            StartCredits();
-            creditsStarted=Time.unscaledTime;
-            age=0;
-        }
-        curtain.alpha=Mathf.Clamp01(age/.8f);
-        if(!done && age>.8f && k!=null && k.spaceKey.wasPressedThisFrame)
-        {
-            creditsStarted=Time.unscaledTime-15;
-            age=15;
-        }
-        int index=Mathf.Min(3,(int)(age/5f));
-        float phase=age-index*5f;
-        card.alpha=Mathf.SmoothStep(0,1,Mathf.Min(phase,index==3?1:5-phase)/.75f);
-        if(index!=creditIndex)
-        {
-            creditIndex=index;
-            if(index==0)
-            {
-                section.text="THE WINDOW THAT STAYED LIT";
-                feature.text="The Unlived";
-                note.text=result<0?"Jason left the museum at dawn.":"The light in the bookshop never went out.";
-            }
-            else if(index==1)
-            {
-                section.text="GAME DESIGN & DEVELOPMENT";
-                feature.font=journal.goal.font;
-                feature.text=string.IsNullOrWhiteSpace(journal.creditName)?"Burçe":journal.creditName;
-                note.text="Created with Unity";
-            }
-            else if(index==2)
-            {
-                section.text="THE MEMORY ARCHIVE";
-                feature.font=journal.world.font;
-                feature.text="Lucia & Jason";
-                note.text=journal.countLabel.text;
-            }
-            else
-            {
-                feature.font=journal.world.font;
-                section.text="THE UNLIVED";
-                feature.text="The End";
-                note.text="Thank you for playing.";
-                skip.text="";
-                done=true;
-            }
-        }
-        // After the last credit card, hand over to the win screen.
-        if(done && age>=18f) MuseumFlow116.Win();
-    }
-
     void Restore()
     {
         if(resume==null) return;
@@ -458,7 +353,6 @@ public sealed class LuciaFinalLetter : Interactable
     void OnDisable() => Restore();
     void OnDestroy()
     {
-        if(curtain) Destroy(curtain.gameObject);
         if(page) Destroy(page);
         if(paperSprite) Destroy(paperSprite);
         foreach(var m in palette) if(m) Destroy(m);
