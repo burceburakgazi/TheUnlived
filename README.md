@@ -50,7 +50,7 @@ Restore the three memories, bring them to the engine and read Lucia's last lette
 
 **Audio**: title music, exploration music that turns tense during a chase, 3D footsteps and voices for the NPCs, room ambience, event sounds, volume sliders for master, effects and music.
 
-**Code architecture**: small components, settings in ScriptableObjects (`Resources/Data`), events between systems (noise, lives, landed coins, entered areas).
+**Code architecture**: small components, settings in ScriptableObjects (`Resources/Data`), events between systems (noise, lives, journal progress, objective changes, landed coins, entered areas).
 
 **Extras**: eight hidden Easter eggs.
 

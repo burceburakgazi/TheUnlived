@@ -50,6 +50,9 @@ public sealed class LuciaJournal : MonoBehaviour
 
     // The HUD listens to this instead of reading the journal every frame.
     public event System.Action ProgressChanged;
+    // Raised only when the player's objective moves on.
+    public event System.Action<string> GoalChanged;
+    void ShowGoal(string words) { goal.text = words; pageGoal.text = words; }
     public int Traces => total;
     public int Memories => (OfferRead?1:0)+(DepartureRestored?1:0)+(WordRestored?1:0);
     private void RefreshCount()
@@ -255,6 +258,7 @@ public sealed class LuciaJournal : MonoBehaviour
         puzzle = GetComponent<LuciaLockedMemory>();
         station = GetComponent<LuciaStationClock>();
         lastWord = GetComponent<LuciaLastWord>();
+        GoalChanged += ShowGoal;
         RefreshCount();
         previous = new bool[controls.Length];
         page.SetActive(false);
@@ -298,7 +302,7 @@ public sealed class LuciaJournal : MonoBehaviour
             world.color = a ? new Color32(213,182,255,255) : new Color32(250,203,125,255);
         }
         string next = Objective(a);
-        if (lastGoal != next) { lastGoal = next; goal.text = next; pageGoal.text = next; }
+        if (lastGoal != next) { lastGoal = next; GoalChanged?.Invoke(next); }
         if (!toggle || (kb != null && (kb.eKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame))) return;
         oldScale = Time.timeScale;
         IsOpen = true;
