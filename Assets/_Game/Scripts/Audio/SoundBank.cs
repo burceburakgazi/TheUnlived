@@ -1,12 +1,12 @@
 using System;
 using UnityEngine;
 
-// Short generated sounds: the brass coin, the piano keys of the word puzzle and the ending theme.
+// Short generated sounds: interface clicks, the brass coin, the piano keys and the ending themes.
 public static class SoundBank
 {
     const int Rate = 44100;
     static AudioSource flat;
-    static AudioClip take, land, warm;
+    static AudioClip take, land, warm, press, shimmer;
     static readonly AudioClip[] keys = new AudioClip[11];
 
     public static AudioClip CoinTake => take ? take : take = Make("Coin taken", .45f, t =>
@@ -18,13 +18,26 @@ public static class SoundBank
         Ring(t, 1180f, 6f) * .6f + Ring(t - .19f, 1240f, 7f) * .36f + Ring(t - .31f, 1310f, 9f) * .2f +
         Ring(t - .38f, 1350f, 12f) * .12f);
 
-    // Resources/Music/EndingAccept and EndingStay replace the built-in ending themes.
+    // Resources/Music/EndingAccept and EndingStay replace the generated waltz.
     public static AudioClip Ending(int side)
     {
         var own = Own(side > 0 ? "EndingStay" : "EndingAccept");
-        if (own) return own;
-        return side > 0 ? WarmTheme() : Resources.Load<AudioClip>("Museum116/Accept");
+        return own ? own : WarmTheme();
     }
+
+    // "Press" is a soft key click; "Shimmer" is a rising chime for discoveries.
+    public static AudioClip Interface(string name) => name == "Shimmer" ? Shimmer : Press;
+
+    static AudioClip Press => press ? press : press = Make("Press", .12f, t =>
+        Mathf.Sin(2f * Mathf.PI * 620f * t) * Mathf.Exp(-t * 55f) * .5f * Mathf.Min(1f, t * 900f) +
+        Ring(t, 1900f, 90f) * .2f);
+
+    static AudioClip Shimmer => shimmer ? shimmer : shimmer = Make("Shimmer", 1.8f, t =>
+        Bell(t, 783.99f) + Bell(t - .09f, 987.77f) + Bell(t - .18f, 1174.66f) + Bell(t - .27f, 1567.98f));
+
+    static float Bell(float t, float hertz) => t < 0f ? 0f :
+        (Mathf.Sin(2f * Mathf.PI * hertz * t) + Mathf.Sin(2f * Mathf.PI * hertz * 2f * t) * .25f) *
+        Mathf.Min(1f, t * 300f) * Mathf.Exp(-t * 3.2f) * .16f;
 
     static AudioClip Own(string name) => Resources.Load<AudioClip>("Music/" + name);
 

@@ -86,13 +86,13 @@ public sealed partial class MuseumFlow116 : MonoBehaviour
     public static void Sound(string name,float volume=1)
     {
         if(!Instance)return;
-        var clip=Resources.Load<AudioClip>("Museum116/"+name);
+        var clip=SoundBank.Interface(name);
         if(clip)Instance.audioSource.PlayOneShot(clip,volume);
     }
     public static void SoundAt(string name,Vector3 position,float volume=1)
     {
         if(!Instance)return;
-        var clip=Resources.Load<AudioClip>("Museum116/"+name);
+        var clip=SoundBank.Interface(name);
         if(clip)
         {
             // A short sound at the exhibit itself; it can finish if the orb is picked up.
@@ -111,12 +111,6 @@ public sealed partial class MuseumFlow116 : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(seconds);
         if(cue)Destroy(cue);
-    }
-    public static void Music(string name)
-    {
-        if(!Instance)return;
-        var clip=Resources.Load<AudioClip>("Museum116/"+name);
-        if(clip){Instance.musicSource.Stop();Instance.musicSource.clip=clip;Instance.musicSource.Play();}
     }
     public static void Music(AudioClip clip)
     {
